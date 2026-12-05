@@ -178,7 +178,7 @@
                     ✏️
                     <a target="_blank" href="{{ path('management_volunteers_manual_update', {'id': volunteer.id}) }}">{{ 'admin.users.edit'|trans }}</a>
 
-                    {% if not redcall_user(volunteer) %}
+                    {% if not redcall_user_protected(volunteer) %}
                         <div class="mt-1">
                             <a href="#"
                                class="volunteer-toggle-enable {{ volunteer.enabled ? 'text-danger' : 'text-success' }}"

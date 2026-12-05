@@ -390,7 +390,7 @@ class VolunteersController extends BaseController
         #[MapEntity(expr: "repository.find(volunteerId)")] Volunteer $volunteer,
         #[MapEntity(expr: "answerId ? repository.find(answerId) : null")] ?Answer $answer = null)
     {
-        if ($this->getRedCallUser($volunteer)) {
+        if ($this->redCallUserResolver->isProtected($volunteer)) {
             throw $this->createNotFoundException();
         }
 
@@ -474,7 +474,7 @@ class VolunteersController extends BaseController
     #[Template("management/volunteers/volunteer.html.twig")]
     public function toggleEnable(Volunteer $volunteer, Csrf $token)
     {
-        if ($this->getRedCallUser($volunteer) && $volunteer->isEnabled()) {
+        if ($this->redCallUserResolver->isProtected($volunteer) && $volunteer->isEnabled()) {
             throw $this->createNotFoundException();
         }
 

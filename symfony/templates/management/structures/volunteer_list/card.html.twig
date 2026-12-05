@@ -42,7 +42,7 @@
                             {{ 'manage_volunteers.action.update_manual'|trans }}
                         </a>
 
-                        {% if not redcall_user(volunteer) %}
+                        {% if not redcall_user_protected(volunteer) %}
                             <div class="dropdown-divider"></div>
 
                             {% if volunteer.enabled %}
