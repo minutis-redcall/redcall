@@ -935,6 +935,7 @@ management:
     select: 'Select %name%'
     select_all: 'Select all for %structure%'
     selection: 'Selection'
+    selection_help: 'Need to add or remove rights? Copy this list and paste it in your message to the support team (%email%), saying what you need.'
     copy: Copy
     copied: 'Copied!'
     clear: Clear
@@ -942,13 +943,11 @@ management:
     last_seen_note: 'Last connection is recorded since December 2026: "—" means no connection since then.'
     columns:
       structure: Structure
+      person: 'Name, email, NIVOL'
       volunteers: Volunteers
       triggerers: Triggerers
       actions: Actions
-      last_name: 'Last name'
-      first_name: 'First name'
       nivol: NIVOL
-      email: Email
       scope: Scope
       belongs_to: 'Belongs to'
       can_trigger: 'Can trigger'

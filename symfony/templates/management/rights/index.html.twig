@@ -54,6 +54,13 @@
         .triggerers-table td {
             vertical-align: middle;
         }
+        .triggerers-table .person-name {
+            font-weight: 600;
+        }
+        .triggerers-table .person-meta {
+            color: var(--text-secondary);
+            word-break: break-all;
+        }
         .triggerers-table .structures {
             max-width: 16rem;
             color: var(--text-secondary);
@@ -98,7 +105,7 @@
             font-size: 0.8rem;
         }
         body.has-selection {
-            padding-bottom: 6rem;
+            padding-bottom: 8rem;
         }
     </style>
 {% endblock %}
@@ -171,10 +178,11 @@
             <label for="selection-text" class="mb-0 font-weight-bold">
                 {{ 'management.rights.selection'|trans }} (<span id="selection-count">0</span>)
             </label>
-            <input type="text" readonly id="selection-text" class="form-control form-control-sm selection-text flex-grow-1" style="min-width: 12rem;"/>
+            <input type="text" readonly id="selection-text" aria-describedby="selection-help" class="form-control form-control-sm selection-text flex-grow-1" style="min-width: 12rem;"/>
             <button type="button" class="btn btn-sm btn-primary" id="selection-copy"
                     data-label-copied="{{ 'management.rights.copied'|trans }}">{{ 'management.rights.copy'|trans }}</button>
             <button type="button" class="btn btn-sm btn-link" id="selection-clear">{{ 'management.rights.clear'|trans }}</button>
+            <small class="form-text text-muted w-100 mt-0" id="selection-help">{{ 'management.rights.selection_help'|trans({'%email%': email}) }}</small>
         </div>
     </div>
 

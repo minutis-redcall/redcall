@@ -937,6 +937,7 @@ management:
     select: 'Sélectionner %name%'
     select_all: 'Tout sélectionner pour %structure%'
     selection: 'Sélection'
+    selection_help: 'Besoin d''ajouter ou de retirer des droits ? Copiez cette liste et collez-la dans votre message au support (%email%) en précisant la demande.'
     copy: Copier
     copied: 'Copié !'
     clear: Vider
@@ -944,13 +945,11 @@ management:
     last_seen_note: 'La dernière connexion est enregistrée depuis décembre 2026 : « — » signifie aucune connexion depuis.'
     columns:
       structure: Structure
+      person: 'Nom, email, NIVOL'
       volunteers: Bénévoles
       triggerers: Déclencheurs
       actions: Actions
-      last_name: Nom
-      first_name: Prénom
       nivol: NIVOL
-      email: Email
       scope: Périmètre
       belongs_to: 'Appartient à'
       can_trigger: 'Peut déclencher'
