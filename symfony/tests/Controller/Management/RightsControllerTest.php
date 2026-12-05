@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Tests\Controller\Management;
+
+use App\Entity\Structure;
+use App\Entity\User;
+use App\Tests\Base\BaseWebTestCase;
+use App\Tests\Fixtures\DataFixtures;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+
+/**
+ * A DT with two ULs:
+ *   - the DT user holds the DT and, materialized, both ULs (via DT on them);
+ *   - the UL manager holds UL A only (direct);
+ *   - an outsider holds UL B only.
+ */
+class RightsControllerTest extends BaseWebTestCase
+{
+    private DataFixtures $fixtures;
+    private $client;
+
+    /** @var array<string, Structure> */
+    private array $structures = [];
+
+    /** @var array<string, User> */
+    private array $users = [];
+
+    protected function setUp() : void
+    {
+        $this->client   = static::createClient();
+        $container      = $this->client->getContainer();
+        $em             = $container->get('doctrine.orm.entity_manager');
+        $this->fixtures = new DataFixtures($em, $container->get('security.password_hasher'));
+
+        $dt  = $this->structure('DT TEST', 'DT75');
+        $ulA = $this->structure('UL ALPHA', 'ULA');
+        $ulB = $this->structure('UL BETA', 'ULB');
+        $ulA->setParentStructure($dt);
+        $ulB->setParentStructure($dt);
+        $em->persist($ulA);
+        $em->persist($ulB);
+        $em->flush();
+
+        $this->users['dt']       = $this->user('dt', 'Zoé', 'Delta', [$dt, $ulA, $ulB]);
+        $this->users['manager']  = $this->user('manager', 'Alice', 'Martin', [$ulA]);
+        $this->users['outsider'] = $this->user('outsider', 'Bob', 'Bernard', [$ulB]);
+
+        // An untrusted account on UL A must not be listed.
+        $untrusted = $this->user('untrusted', 'Ghost', 'Ghost', [$ulA]);
+        $untrusted->setIsTrusted(false);
+        $em->persist($untrusted);
+
+        // The manager's volunteer record belongs to UL A.
+        $volunteer = $this->fixtures->createVolunteer($this->users['manager'], 'NIVOL-MANAGER', 'alice@test.com');
+        $this->fixtures->assignVolunteerToStructure($volunteer, $ulA);
+
+        $em->flush();
+    }
+
+    private function structure(string $name, string $shortcut) : Structure
+    {
+        $structure = $this->fixtures->createStructure($name, 'EXT-'.$shortcut.'-'.uniqid());
+        $structure->setShortcut($shortcut);
+        $this->structures[$shortcut] = $structure;
+
+        return $structure;
+    }
+
+    private function user(string $key, string $firstName, string $lastName, array $structures) : User
+    {
+        $user = $this->fixtures->createRawUser($key.'-'.uniqid().'@test.com');
+        $user->setFirstName($firstName);
+        $user->setLastName($lastName);
+        foreach ($structures as $structure) {
+            $this->fixtures->assignUserToStructure($user, $structure);
+        }
+
+        return $user;
+    }
+
+    public function testIndexListsMyStructuresWithCounts() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $crawler = $this->client->request('GET', '/management/rights');
+
+        $this->assertResponseIsSuccessful();
+        $rows = $crawler->filter('.rights-row');
+        $this->assertCount(1, $rows);
+        $this->assertStringContainsString('UL ALPHA', $rows->text());
+        // 1 volunteer, 2 trusted triggerers (DT user + manager).
+        $this->assertSame(['1', '2'], $rows->filter('td.num')->each(fn ($td) => trim($td->text())));
+    }
+
+    public function testTriggerersShowScope() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $crawler = $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $this->structures['ULA']->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $lines = $crawler->filter('tbody tr');
+        $this->assertCount(2, $lines);
+
+        // Sorted by last name: Delta (DT user), then Martin (manager).
+        $this->assertStringContainsString('Delta', $lines->eq(0)->text());
+        $this->assertStringContainsString('via DT75', $lines->eq(0)->text());
+        // can_trigger collapses the materialized sub-tree to the DT.
+        $this->assertSame('DT75', trim($lines->eq(0)->filter('td.structures')->eq(1)->text()));
+
+        $this->assertStringContainsString('Martin', $lines->eq(1)->text());
+        $this->assertCount(1, $lines->eq(1)->filter('.scope-badge.is-direct'));
+        $this->assertSame('ULA', trim($lines->eq(1)->filter('td.structures')->eq(0)->text()));
+
+        $this->assertSame('Alice Martin (NIVOL-MANAGER)', $lines->eq(1)->filter('.select-triggerer')->attr('data-label'));
+    }
+
+    public function testCannotSeeAStructureOutsideMyScope() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+
+        $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $this->structures['ULB']->getId()));
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->client->request('GET', sprintf('/management/rights/%d/download', $this->structures['ULB']->getId()));
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testDetailsOnlyForSomeoneWhoCanTriggerTheStructure() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $ulA = $this->structures['ULA']->getId();
+
+        $this->client->request('GET', sprintf('/management/rights/%d/triggerers/%s', $ulA, $this->users['dt']->getId()));
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('DT TEST', $this->client->getResponse()->getContent());
+
+        // The outsider holds UL B only: not reachable through UL A.
+        $this->client->request('GET', sprintf('/management/rights/%d/triggerers/%s', $ulA, $this->users['outsider']->getId()));
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testDownloadIsAnXlsx() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $this->client->request('GET', sprintf('/management/rights/%d/download', $this->structures['ULA']->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $response = $this->client->getResponse();
+        $this->assertStringContainsString('spreadsheetml', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('declencheurs.ULA.xlsx', $response->headers->get('Content-Disposition'));
+
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $response->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+
+        $this->assertSame(
+            ['nivol', 'nom', 'prenom', 'email', 'perimetre', 'volunteer_belongs_to', 'can_trigger', 'derniere_connexion', 'dernier_declenchement'],
+            $rows[0]
+        );
+        $this->assertCount(3, $rows);
+        $this->assertSame(['Delta', 'via DT75', 'DT75'], [$rows[1][1], $rows[1][4], $rows[1][6]]);
+        $this->assertSame(['NIVOL-MANAGER', 'Martin', 'direct', 'ULA', 'ULA'], [$rows[2][0], $rows[2][1], $rows[2][4], $rows[2][5], $rows[2][6]]);
+    }
+}

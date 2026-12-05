@@ -179,23 +179,65 @@ class StructuresControllerTest extends BaseWebTestCase
     // GET /management/structures/export/{id}
     // ──────────────────────────────────────────────
 
-    public function testExportReturnsCsv(): void
+    public function testExportReturnsVolunteersAsXlsx(): void
     {
         $client    = static::createClient();
         $fixtures  = $this->getFixtures($client->getContainer());
+        $em        = $client->getContainer()->get('doctrine.orm.entity_manager');
         $user      = $fixtures->createRawUser('struct_exp-'.uniqid().'@test.com', 'password');
         $structure = $fixtures->createStructure('EXPSTR-'.uniqid(), 'EXT-EXP-'.uniqid());
+        $structure->setShortcut('EXP');
+        $em->persist($structure);
         $fixtures->assignUserToStructure($user, $structure);
+
+        // A volunteer who is also a RedCall user able to trigger the structure.
+        $volunteer = $fixtures->createVolunteer($user, '00012345X', 'exp@test.com');
+        $volunteer->setFirstName('=HYPERLINK("http://evil")');
+        $volunteer->setLastName('Durand');
+        $fixtures->assignVolunteerToStructure($volunteer, $structure);
 
         $this->login($client, $user);
         $client->request('GET', sprintf('/management/structures/export/%d', $structure->getId()));
 
         $this->assertResponseIsSuccessful();
-        // ArrayToCsvResponse sets the filename via Content-Disposition rather
-        // than the content type (which is the generic application/octet-stream).
-        $disposition = $client->getResponse()->headers->get('Content-Disposition');
-        $this->assertNotNull($disposition);
-        $this->assertStringContainsString('.csv', $disposition);
+        $this->assertStringContainsString('.xlsx', $client->getResponse()->headers->get('Content-Disposition'));
+
+        $sheet = $this->readXlsx($client->getResponse()->getContent());
+        $this->assertSame(
+            ['nivol', 'nom', 'prenom', 'telephone', 'email', 'actif', 'volunteer_belongs_to', 'redcall_user', 'can_trigger'],
+            array_slice($sheet[0], 0, 9)
+        );
+        $this->assertSame('00012345X', $sheet[1][0]);
+        $this->assertSame('Durand', $sheet[1][1]);
+        // Written as text, never as a formula.
+        $this->assertSame('=HYPERLINK("http://evil")', $sheet[1][2]);
+        $this->assertSame('oui', $sheet[1][5]);
+        $this->assertSame('EXP', $sheet[1][6]);
+        $this->assertSame('oui', $sheet[1][7]);
+        $this->assertSame('EXP', $sheet[1][8]);
+    }
+
+    private function readXlsx(string $content) : array
+    {
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $content);
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+            $sheet       = $spreadsheet->getActiveSheet();
+            $rows        = [];
+            foreach ($sheet->getRowIterator() as $row) {
+                $values = [];
+                foreach ($row->getCellIterator() as $cell) {
+                    $this->assertNotSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA, $cell->getDataType());
+                    $values[] = (string) $cell->getValue();
+                }
+                $rows[] = $values;
+            }
+
+            return $rows;
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testExportForbiddenForOutsider(): void
