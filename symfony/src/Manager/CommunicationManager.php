@@ -17,6 +17,8 @@ use App\Repository\UserRepository;
 use App\Security\Helper\Security;
 use DateTime;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Routing\RouterInterface;
 
 class CommunicationManager
@@ -150,10 +152,23 @@ class CommunicationManager
         return $communication;
     }
 
+    /**
+     * A root browsing as someone else must not send real messages in their
+     * name (SMS, calls, emails, Slack notification).
+     */
+    public function assertNotImpersonating() : void
+    {
+        if ($this->security->getToken() instanceof SwitchUserToken) {
+            throw new AccessDeniedHttpException('Sending messages is disabled while impersonating a user.');
+        }
+    }
+
     public function launchNewCommunication(Campaign $campaign,
         Communication $communication,
         ?ProcessorInterface $processor = null) : Communication
     {
+        $this->assertNotImpersonating();
+
         if (!$processor) {
             $processor = $this->processor;
         }

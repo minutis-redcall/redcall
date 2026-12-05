@@ -40,6 +40,8 @@ password_login:
     submit: 'Changer de mot de passe'
     title: 'Mot de passe perdu ?'
     username: 'Veuillez saisir votre email.'
+  impersonation:
+    exit: 'Revenir à mon compte'
   logout:
     button: Déconnexion
   not_trusted:

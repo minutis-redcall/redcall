@@ -114,6 +114,7 @@ admin:
       unverified: 'Access blocked: email address not verified.'
       untrusted: 'Access is currently disabled: the user is not trusted.'
       volunteer_disabled: 'Bound volunteer disabled: access may be revoked at the next sync (unless frozen).'
+    impersonate: 'Log in as this user'
     add_structure: 'Add a structure'
     bound_volunteer: 'Bound volunteer: %name%'
     create_user: 'Add a new user'
@@ -890,6 +891,8 @@ manage_volunteers:
     only_users: 'Only show volunteers having RedCall access'
   title: 'Manage volunteers'
   title_with_structure: 'Manage volunteers from %name%'
+impersonation:
+  banner: 'You are browsing as %user% (from %root%''s account). Sending messages is disabled.'
 management:
   home:
     link: 'Resources Management'

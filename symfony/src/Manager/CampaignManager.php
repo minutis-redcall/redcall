@@ -93,6 +93,8 @@ class CampaignManager
         ?ProcessorInterface $processor = null,
         ?User $author = null) : ?CampaignEntity
     {
+        $this->communicationManager->assertNotImpersonating();
+
         if (!$author) {
             $token = $this->tokenStorage->getToken();
             if ($token && $token->getUser() instanceof UserInterface) {

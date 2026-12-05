@@ -21,6 +21,25 @@
     </script>
 {% endblock %}
 
+{% if is_granted('IS_IMPERSONATOR') %}
+    {# A root browsing as someone else: say so on every page, with the way out. #}
+    <div class="alert alert-warning rounded-0 mb-0 border-0 border-bottom" role="status">
+        <div class="container d-flex flex-wrap align-items-center justify-content-between" style="gap: 0.5rem;">
+            <span>
+                🕵️ {{ 'impersonation.banner'|trans({
+                    '%user%': app.user.displayName,
+                    '%root%': app.token.originalToken.user.displayName,
+                }) }}
+            </span>
+            <form method="post" action="{{ path('home') }}" class="mb-0">
+                <input type="hidden" name="_switch_user" value="_exit"/>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('switch_user') }}"/>
+                <button type="submit" class="btn btn-sm btn-dark">{{ 'password_login.impersonation.exit'|trans }}</button>
+            </form>
+        </div>
+    </div>
+{% endif %}
+
 <div class="container py-4">
 
     {% block flashes %}

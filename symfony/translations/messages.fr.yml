@@ -114,6 +114,7 @@ admin:
       unverified: 'Accès bloqué : adresse email non vérifiée.'
       untrusted: 'Accès actuellement désactivé : l''utilisateur n''est pas autorisé.'
       volunteer_disabled: 'Bénévole associé désactivé : l''accès pourra être retiré à la prochaine sync (sauf si gelé).'
+    impersonate: 'Se connecter en tant que cet utilisateur'
     add_structure: 'Ajouter une structure'
     bound_volunteer: 'Bénévole associé : %name%'
     create_user: 'Ajouter un nouvel utilisateur'
@@ -892,6 +893,8 @@ manage_volunteers:
     only_users: 'Afficher seulement les bénévoles pouvant utiliser RedCall'
   title: 'Gestion des bénévoles'
   title_with_structure: 'Gestion des bénévoles de %name%'
+impersonation:
+  banner: 'Vous naviguez en tant que %user% (depuis le compte de %root%). L''envoi de messages est désactivé.'
 management:
   home:
     link: 'Gestion des ressources'
