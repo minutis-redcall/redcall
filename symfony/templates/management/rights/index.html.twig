@@ -34,6 +34,12 @@
             white-space: nowrap;
             width: 1%;
         }
+        .rights-row {
+            cursor: pointer;
+        }
+        .rights-row:hover > td {
+            background: rgba(227, 6, 19, 0.03);
+        }
         .rights-shortcut {
             color: var(--text-muted);
             margin-left: 0.35rem;
@@ -262,6 +268,19 @@
                         cell.html('<div class="text-danger">{{ 'management.rights.load_error'|trans|e('js') }}</div>');
                     });
                 }
+            });
+
+            // The whole structure line toggles the list, like its "Voir" button
+            // (which stays the keyboard target). Its own links and buttons
+            // keep their behavior, and selecting text does not toggle.
+            $('body').on('click', '.rights-row', function (e) {
+                if ($(e.target).closest('a, button, input, label').length) {
+                    return;
+                }
+                if (window.getSelection && window.getSelection().toString().length > 0) {
+                    return;
+                }
+                $(this).find('.toggle-triggerers').trigger('click');
             });
 
             $('body').on('change', '.select-triggerer', function () {
