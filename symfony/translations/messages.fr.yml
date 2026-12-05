@@ -114,6 +114,7 @@ admin:
       unverified: 'Accès bloqué : adresse email non vérifiée.'
       untrusted: 'Accès actuellement désactivé : l''utilisateur n''est pas autorisé.'
       volunteer_disabled: 'Bénévole associé désactivé : l''accès pourra être retiré à la prochaine sync (sauf si gelé).'
+    impersonate: 'Se connecter en tant que cet utilisateur'
     add_structure: 'Ajouter une structure'
     bound_volunteer: 'Bénévole associé : %name%'
     create_user: 'Ajouter un nouvel utilisateur'
@@ -658,7 +659,7 @@ manage_structures:
   action:
     title: Actions
   disable_confirm: 'Voulez-vous vraiment desactiver cette structure ?'
-  export: 'Exporter les informations de contact des bénévoles'
+  export: 'Exporter la liste des bénévoles (Excel)'
   form:
     create: 'Créer une nouvelle structure'
     disabled: 'Afficher les structures desactivées'
@@ -892,22 +893,71 @@ manage_volunteers:
     only_users: 'Afficher seulement les bénévoles pouvant utiliser RedCall'
   title: 'Gestion des bénévoles'
   title_with_structure: 'Gestion des bénévoles de %name%'
+impersonation:
+  banner: 'Vous naviguez en tant que %user% (depuis le compte de %root%). L''envoi de messages est désactivé.'
 management:
-  current_structures: 'Vous pouvez actuellement déclencher les structures suivantes :'
   home:
     link: 'Gestion des ressources'
     resources: 'Gestion des ressources'
-  support_email: 'Si cette information est erronée, merci de contacter l''équipe à %email%'
-  show_users: "Qui d'autre peut déclencher cette structure ?"
-  no_other_users: "Aucun autre utilisateur n'a accès à cette structure"
-  missing_volunteer: "L'utilisateur n'a pas de bénévole (probablement supprimé)"
-  external_id_label: "Identifiant : %external_id%"
+  support_email: 'Pour toute question ou modification de droits, contactez l''équipe à %email%'
   update_structures: 'Modifier les structures'
-  tree:
-    level_title: "Niveau %depth% dans la hiérarchie"
-    peers: "{0}personne peut déclencher|{1}autre personne peut déclencher|]1,Inf[autres personnes peuvent déclencher"
-    structures: "{0}aucune structure dans votre périmètre|{1}structure dans votre périmètre|]1,Inf[structures dans votre périmètre"
-    peers_total: "{0}aucun collègue identifié|{1}collègue identifié au total|]1,Inf[collègues identifiés au total"
+  hub:
+    go: Aller
+    go_to: 'Aller à : %section%'
+    structures:
+      title: 'Gestion des structures'
+      description: 'Vos structures, leurs modèles de messages, réponses pré-remplies et l''export de leurs bénévoles.'
+    volunteers:
+      title: 'Gestion des bénévoles'
+      description: 'Rechercher, modifier, désactiver ou ajouter des bénévoles dans vos structures.'
+    volunteer_lists:
+      title: 'Listes de bénévoles'
+      description: 'Préparer des listes de bénévoles à déclencher en un clic.'
+    rights:
+      title: 'Droits RedCall'
+      description: 'Qui peut déclencher les bénévoles de mes structures ?'
+    badges:
+      title: Badges
+      description: 'Gérer les badges, leurs catégories et leurs synonymes.'
+  rights:
+    title: 'Droits RedCall'
+    intro: 'Pour chacune de vos structures, la liste des personnes qui peuvent déclencher ses bénévoles. « Direct » signifie que l''accès a été donné sur la structure elle-même, « via » qu''il vient d''une structure parente (par exemple la DT).'
+    support: 'Les droits sont modifiés par l''équipe support (%email%) : cochez les personnes concernées puis copiez la sélection dans votre demande.'
+    no_structure: 'Vous ne pouvez déclencher aucune structure.'
+    no_triggerer: 'Personne ne peut déclencher cette structure.'
+    no_volunteer: 'Aucune fiche bénévole associée'
+    filter: 'Filtrer les structures…'
+    show: Voir
+    hide: Masquer
+    download: Télécharger
+    details: Détails
+    admin: Admin
+    direct: Direct
+    via: 'via %structure%'
+    direct_long: 'Accès donné directement sur cette structure'
+    via_long: 'Accès hérité de %structure%'
+    sub_structures_included: 'Sous-structures incluses.'
+    select: 'Sélectionner %name%'
+    select_all: 'Tout sélectionner pour %structure%'
+    selection: 'Sélection'
+    selection_help: 'Besoin d''ajouter ou de retirer des droits ? Copiez cette liste et collez-la dans votre message au support (%email%) en précisant la demande.'
+    copy: Copier
+    copied: 'Copié !'
+    clear: Vider
+    load_error: 'Impossible de charger la liste, veuillez réessayer.'
+    last_seen_note: 'La dernière connexion est enregistrée depuis décembre 2026 : « — » signifie aucune connexion depuis.'
+    columns:
+      structure: Structure
+      person: 'Nom, email, NIVOL'
+      volunteers: Bénévoles
+      triggerers: Déclencheurs
+      actions: Actions
+      nivol: NIVOL
+      scope: Périmètre
+      belongs_to: 'Appartient à'
+      can_trigger: 'Peut déclencher'
+      last_seen: 'Dernière connexion'
+      last_triggered: 'Dernier déclenchement'
 message:
   call:
     announcement: '%brand% à %hours% heure %mins%.'

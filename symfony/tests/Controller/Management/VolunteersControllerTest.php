@@ -972,4 +972,74 @@ class VolunteersControllerTest extends BaseWebTestCase
         $this->assertResponseStatusCodeSame(404);
         $this->assertCount(1, $this->reloadVolunteer($client, $volunteer->getId())->getStructures());
     }
+
+    /**
+     * A volunteer whose RedCall account has no structure at all (it cannot
+     * trigger anything) used to be untouchable by its local manager: the
+     * disable action was hidden and refused for any RedCall user.
+     *
+     * @return array{client: \Symfony\Bundle\FrameworkBundle\KernelBrowser, volunteer: Volunteer, operator: \App\Entity\User, structure: \App\Entity\Structure, fixtures: DataFixtures}
+     */
+    private function createManagerAndOperatorVolunteer(string $suffix) : array
+    {
+        $client   = static::createClient();
+        $fixtures = $this->getFixtures($client->getContainer());
+
+        $manager   = $fixtures->createRawUser('manager-'.$suffix.'@example.com');
+        $structure = $fixtures->createStructure('GUARD STRUCTURE '.$suffix, 'EXT-GUARD-'.$suffix);
+        $fixtures->assignUserToStructure($manager, $structure);
+
+        $operator  = $fixtures->createRawUser('operator-'.$suffix.'@example.com');
+        $volunteer = $fixtures->createVolunteer($operator, 'VOL-GUARD-'.$suffix, 'operator-'.$suffix.'@example.com');
+        $volunteer->setFirstName('Guard');
+        $volunteer->setLastName($suffix);
+        $fixtures->assignVolunteerToStructure($volunteer, $structure);
+
+        $this->login($client, $manager);
+
+        return ['client' => $client, 'volunteer' => $volunteer, 'operator' => $operator, 'structure' => $structure, 'fixtures' => $fixtures];
+    }
+
+    public function testManagerCanDisableVolunteerWhoseRedCallUserHasNoStructure(): void
+    {
+        $data   = $this->createManagerAndOperatorVolunteer('orphan');
+        $client = $data['client'];
+
+        $crawler = $client->request('GET', '/management/volunteers');
+        $this->assertResponseIsSuccessful();
+        $this->assertGreaterThan(0, $crawler->filter('[data-href*="toggle-enable-'.$data['volunteer']->getId().'"]')->count());
+
+        $client->request('GET', sprintf(
+            '/management/volunteers/toggle-enable-%d/%s',
+            $data['volunteer']->getId(),
+            $this->getCsrfToken($client->getContainer())
+        ));
+        $this->assertResponseIsSuccessful();
+
+        $em = $client->getContainer()->get('doctrine.orm.entity_manager');
+        $em->clear();
+        $this->assertFalse($em->getRepository(Volunteer::class)->find($data['volunteer']->getId())->isEnabled());
+    }
+
+    public function testManagerCannotDisableVolunteerWhoseRedCallUserHasStructures(): void
+    {
+        $data = $this->createManagerAndOperatorVolunteer('privileged');
+        $data['fixtures']->assignUserToStructure($data['operator'], $data['structure']);
+        $client = $data['client'];
+
+        $crawler = $client->request('GET', '/management/volunteers');
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(0, $crawler->filter('[data-href*="toggle-enable-'.$data['volunteer']->getId().'"]')->count());
+
+        $client->request('GET', sprintf(
+            '/management/volunteers/toggle-enable-%d/%s',
+            $data['volunteer']->getId(),
+            $this->getCsrfToken($client->getContainer())
+        ));
+        $this->assertResponseStatusCodeSame(404);
+
+        $em = $client->getContainer()->get('doctrine.orm.entity_manager');
+        $em->clear();
+        $this->assertTrue($em->getRepository(Volunteer::class)->find($data['volunteer']->getId())->isEnabled());
+    }
 }

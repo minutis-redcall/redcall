@@ -13,7 +13,8 @@ use Twig\TwigFunction;
  * that Volunteer no longer holds a getUser() entity link.
  *
  *   {% if redcall_user(volunteer) %} ...           {# trusted user exists #}
- *   {% if redcall_user_enabled(volunteer) %} ...    {# verified + trusted   #}
+ *   {% if redcall_user_enabled(volunteer) %} ...    {# verified + trusted + has structures #}
+ *   {% if redcall_user_protected(volunteer) %} ...  {# user with structures: hands off #}
  *   {{ redcall_user(volunteer).displayName }}
  */
 class RedCallUserExtension extends AbstractExtension
@@ -33,6 +34,7 @@ class RedCallUserExtension extends AbstractExtension
         return [
             new TwigFunction('redcall_user', [$this, 'redcallUser']),
             new TwigFunction('redcall_user_enabled', [$this, 'redcallUserEnabled']),
+            new TwigFunction('redcall_user_protected', [$this, 'redcallUserProtected']),
             new TwigFunction('volunteer_of', [$this, 'volunteerOf']),
         ];
     }
@@ -45,6 +47,11 @@ class RedCallUserExtension extends AbstractExtension
     public function redcallUserEnabled(?Volunteer $volunteer) : bool
     {
         return $this->resolver->isEnabled($volunteer);
+    }
+
+    public function redcallUserProtected(?Volunteer $volunteer) : bool
+    {
+        return $this->resolver->isProtected($volunteer);
     }
 
     public function volunteerOf(?User $user) : ?Volunteer

@@ -32,6 +32,11 @@ security:
         token_provider:
           doctrine: true
         secret: '%kernel.secret%'
+      # Roots can browse as another user to reproduce what they see. Only a
+      # POST carrying a CSRF token may switch (see SwitchUserCsrfSubscriber).
+      switch_user:
+        role: ROLE_ROOT
+        parameter: _switch_user
 
   role_hierarchy:
     ROLE_ROOT: ROLE_ADMIN

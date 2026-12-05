@@ -58,6 +58,20 @@ class User extends AbstractUser implements LockableInterface
     #[ORM\ManyToMany(targetEntity: Badge::class)]
     private $favoriteBadges;
 
+    /**
+     * Last authenticated request, refreshed at most once an hour (see
+     * UserActivitySubscriber). Sessions are long-lived, so it is a better
+     * "still around" signal than the last login.
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private $lastSeenAt;
+
+    /**
+     * Last time this user sent a communication (SMS, call or email).
+     */
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private $lastTriggeredAt;
+
     public function __construct()
     {
         parent::__construct();
@@ -302,6 +316,30 @@ class User extends AbstractUser implements LockableInterface
         }
 
         return $mainStructure;
+    }
+
+    public function getLastSeenAt() : ?\DateTimeInterface
+    {
+        return $this->lastSeenAt;
+    }
+
+    public function setLastSeenAt(?\DateTimeInterface $lastSeenAt) : self
+    {
+        $this->lastSeenAt = $lastSeenAt;
+
+        return $this;
+    }
+
+    public function getLastTriggeredAt() : ?\DateTimeInterface
+    {
+        return $this->lastTriggeredAt;
+    }
+
+    public function setLastTriggeredAt(?\DateTimeInterface $lastTriggeredAt) : self
+    {
+        $this->lastTriggeredAt = $lastTriggeredAt;
+
+        return $this;
     }
 
     public function isLocked() : ?bool

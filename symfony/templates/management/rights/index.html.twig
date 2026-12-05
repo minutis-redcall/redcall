@@ -1,0 +1,356 @@
+{% extends 'base.html.twig' %}
+
+{% block stylesheets %}
+    <style>
+        .rights-intro {
+            color: var(--text-secondary);
+            max-width: 60rem;
+        }
+
+        .rights-filter {
+            max-width: 22rem;
+        }
+
+        .rights-table th {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            border-top: none;
+            white-space: nowrap;
+        }
+        .rights-table td {
+            vertical-align: middle;
+        }
+        .rights-table .num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            width: 1%;
+            white-space: nowrap;
+        }
+        .rights-table .actions {
+            text-align: right;
+            white-space: nowrap;
+            width: 1%;
+        }
+        .rights-row {
+            cursor: pointer;
+        }
+        .rights-row:hover > td {
+            background: rgba(227, 6, 19, 0.03);
+        }
+        .rights-shortcut {
+            color: var(--text-muted);
+            margin-left: 0.35rem;
+        }
+        .rights-detail > td {
+            background: #fbfbfb;
+            padding: 0.75rem 0.75rem 1rem;
+        }
+
+        .triggerers-table {
+            font-size: 0.8rem;
+            margin-bottom: 0;
+        }
+        .triggerers-table th {
+            white-space: nowrap;
+            font-weight: 600;
+        }
+        .triggerers-table td {
+            vertical-align: middle;
+        }
+        /* The column is as wide as a date: its two-word header wraps. */
+        .triggerers-table th.date {
+            white-space: normal;
+            width: 1%;
+        }
+        .triggerers-table .person-name {
+            font-weight: 600;
+        }
+        .triggerers-table .person {
+            min-width: 17rem;
+        }
+        .triggerers-table .person-meta {
+            color: var(--text-secondary);
+            overflow-wrap: anywhere;
+        }
+        .triggerers-table .structures {
+            max-width: 12rem;
+            color: var(--text-secondary);
+        }
+        .triggerers-table .date {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .scope-badge {
+            display: inline-block;
+            padding: 0.1rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .scope-badge.is-direct {
+            background: var(--rc-green-light);
+            color: #0b6b56;
+        }
+        .scope-badge.is-via {
+            background: #efefef;
+            color: #555;
+        }
+
+        /* Selection bar */
+        .selection-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1030;
+            background: var(--rc-white);
+            border-top: 1px solid #e0e0e0;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+            padding: 0.75rem 0;
+        }
+        .selection-bar[hidden] {
+            display: none;
+        }
+        .selection-bar .selection-text {
+            font-size: 0.8rem;
+        }
+        body.has-selection {
+            padding-bottom: 8rem;
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <div class="rc-section">
+        <h1>{{ 'management.rights.title'|trans }}</h1>
+
+        <p class="rights-intro">{{ 'management.rights.intro'|trans }}</p>
+        <p class="rights-intro">📧 {{ 'management.rights.support'|trans({'%email%': email}) }}</p>
+
+        {% if overview is empty %}
+            <div class="alert alert-light">{{ 'management.rights.no_structure'|trans }}</div>
+        {% else %}
+            <div class="form-group rights-filter">
+                <label for="rights-filter" class="sr-only">{{ 'management.rights.filter'|trans }}</label>
+                <input type="search" id="rights-filter" class="form-control form-control-sm"
+                       placeholder="{{ 'management.rights.filter'|trans }}" autocomplete="off"/>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table rights-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'management.rights.columns.structure'|trans }}</th>
+                            <th scope="col" class="num">{{ 'management.rights.columns.volunteers'|trans }}</th>
+                            <th scope="col" class="num">{{ 'management.rights.columns.triggerers'|trans }}</th>
+                            <th scope="col" class="actions"><span class="sr-only">{{ 'management.rights.columns.actions'|trans }}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for line in overview %}
+                            {% set structure = line.structure %}
+                            <tr class="rights-row" data-search="{{ (structure.name ~ ' ' ~ structure.shortcut)|lower }}">
+                                <td>
+                                    <strong>{{ structure.name }}</strong>
+                                    {% if structure.shortcut %}<span class="rights-shortcut">{{ structure.shortcut }}</span>{% endif %}
+                                </td>
+                                <td class="num">{{ line.volunteers }}</td>
+                                <td class="num">{{ line.triggerers }}</td>
+                                <td class="actions">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary toggle-triggerers"
+                                            data-href="{{ path('management_rights_triggerers', {id: structure.id}) }}"
+                                            data-target="#triggerers-{{ structure.id }}"
+                                            aria-expanded="false"
+                                            aria-controls="triggerers-{{ structure.id }}"
+                                            data-label-show="{{ 'management.rights.show'|trans }}"
+                                            data-label-hide="{{ 'management.rights.hide'|trans }}">{{ 'management.rights.show'|trans }}</button>
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       href="{{ path('management_rights_download', {id: structure.id}) }}">{{ 'management.rights.download'|trans }}</a>
+                                </td>
+                            </tr>
+                            <tr class="rights-detail" id="triggerers-{{ structure.id }}" hidden>
+                                <td colspan="4"></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="text-muted small">{{ 'management.rights.last_seen_note'|trans }}</p>
+        {% endif %}
+
+        <a href="{{ path('management_home') }}">← {{ 'base.button.back'|trans }}</a>
+    </div>
+
+    <div class="selection-bar" id="selection-bar" hidden>
+        <div class="container d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+            <label for="selection-text" class="mb-0 font-weight-bold">
+                {{ 'management.rights.selection'|trans }} (<span id="selection-count">0</span>)
+            </label>
+            <input type="text" readonly id="selection-text" aria-describedby="selection-help" class="form-control form-control-sm selection-text flex-grow-1" style="min-width: 12rem;"/>
+            <button type="button" class="btn btn-sm btn-primary" id="selection-copy"
+                    data-label-copied="{{ 'management.rights.copied'|trans }}">{{ 'management.rights.copy'|trans }}</button>
+            <button type="button" class="btn btn-sm btn-link" id="selection-clear">{{ 'management.rights.clear'|trans }}</button>
+            <small class="form-text text-muted w-100 mt-0" id="selection-help">{{ 'management.rights.selection_help'|trans({'%email%': email}) }}</small>
+        </div>
+    </div>
+
+    <div class="modal fade" id="rights-modal" tabindex="-1" role="dialog" aria-labelledby="rights-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="rights-modal-title" class="modal-title"></h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{{ 'base.button.close'|trans }}">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body" id="rights-modal-body"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+
+    <script type="text/javascript">
+        (function () {
+            // Selected users, keyed by user id so someone ticked in two
+            // structures is listed once. Insertion order is kept.
+            var selected = {};
+
+            function refreshSelection() {
+                var labels = Object.keys(selected).map(function (id) {
+                    return selected[id];
+                });
+                $('#selection-count').text(labels.length);
+                $('#selection-text').val(labels.join(', '));
+                $('#selection-bar').prop('hidden', labels.length === 0);
+                $('body').toggleClass('has-selection', labels.length > 0);
+            }
+
+            function syncCheckboxes(scope) {
+                $(scope).find('.select-triggerer').each(function () {
+                    $(this).prop('checked', selected.hasOwnProperty($(this).data('user-id')));
+                });
+            }
+
+            $('#rights-filter').on('input', function () {
+                var needle = $(this).val().toLowerCase().trim();
+                $('.rights-row').each(function () {
+                    var row = $(this);
+                    var match = !needle || row.data('search').indexOf(needle) !== -1;
+                    row.prop('hidden', !match);
+                    if (!match) {
+                        row.next('.rights-detail').prop('hidden', true);
+                        row.find('.toggle-triggerers').attr('aria-expanded', 'false').text(row.find('.toggle-triggerers').data('label-show'));
+                    }
+                });
+            });
+
+            $('body').on('click', '.toggle-triggerers', function () {
+                var button = $(this);
+                var detail = $(button.data('target'));
+                var opening = detail.prop('hidden');
+
+                detail.prop('hidden', !opening);
+                button.attr('aria-expanded', opening ? 'true' : 'false');
+                button.text(opening ? button.data('label-hide') : button.data('label-show'));
+
+                if (opening && !detail.data('loaded')) {
+                    var cell = detail.find('td');
+                    cell.html('<div class="py-3 text-center"><span class="rc-spinner"></span></div>');
+                    $.get(button.data('href'), function (html) {
+                        cell.html(html);
+                        detail.data('loaded', true);
+                        syncCheckboxes(cell);
+                    }).fail(function () {
+                        cell.html('<div class="text-danger">{{ 'management.rights.load_error'|trans|e('js') }}</div>');
+                    });
+                }
+            });
+
+            // The whole structure line toggles the list, like its "Voir" button
+            // (which stays the keyboard target). Its own links and buttons
+            // keep their behavior, and selecting text does not toggle.
+            $('body').on('click', '.rights-row', function (e) {
+                if ($(e.target).closest('a, button, input, label').length) {
+                    return;
+                }
+                if (window.getSelection && window.getSelection().toString().length > 0) {
+                    return;
+                }
+                $(this).find('.toggle-triggerers').trigger('click');
+            });
+
+            $('body').on('change', '.select-triggerer', function () {
+                var box = $(this);
+                var id = box.data('user-id');
+                if (box.is(':checked')) {
+                    selected[id] = box.data('label');
+                } else {
+                    delete selected[id];
+                }
+                // Same person in another opened structure.
+                syncCheckboxes(document);
+                refreshSelection();
+            });
+
+            $('body').on('change', '.select-all-triggerers', function () {
+                var checked = $(this).is(':checked');
+                $(this).closest('table').find('.select-triggerer').each(function () {
+                    var id = $(this).data('user-id');
+                    if (checked) {
+                        selected[id] = $(this).data('label');
+                    } else {
+                        delete selected[id];
+                    }
+                });
+                syncCheckboxes(document);
+                refreshSelection();
+            });
+
+            $('#selection-copy').on('click', function () {
+                var button = $(this);
+                var text = $('#selection-text').val();
+                var done = function () {
+                    var label = button.text();
+                    button.text(button.data('label-copied'));
+                    setTimeout(function () {
+                        button.text(label);
+                    }, 1500);
+                };
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done);
+                } else {
+                    $('#selection-text').trigger('select');
+                    document.execCommand('copy');
+                    done();
+                }
+            });
+
+            $('#selection-clear').on('click', function () {
+                selected = {};
+                syncCheckboxes(document);
+                $('.select-all-triggerers').prop('checked', false);
+                refreshSelection();
+            });
+
+            $('body').on('click', '.show-triggerer-details', function () {
+                $('#rights-modal-title').text($(this).data('title'));
+                $('#rights-modal-body').html('<div class="py-4 text-center"><span class="rc-spinner rc-spinner-lg"></span></div>');
+                $('#rights-modal').modal();
+                $.get($(this).data('href'), function (html) {
+                    $('#rights-modal-body').html(html);
+                }).fail(function () {
+                    $('#rights-modal-body').html('<div class="text-danger">{{ 'management.rights.load_error'|trans|e('js') }}</div>');
+                });
+            });
+        })();
+    </script>
+{% endblock %}

@@ -20,6 +20,7 @@ use App\Sync\Importer\BadgeFactory;
 use App\Sync\Importer\StructureImporter;
 use App\Sync\Importer\VolunteerImporter;
 use App\Sync\Reader\CsvReader;
+use App\Sync\Reconciliation\OrphanUserReconciliator;
 use App\Sync\Reconciliation\RtmrReconciliator;
 use App\Sync\Reference\ReferenceTables;
 use App\Sync\Reporter\NullSyncProgressReporter;
@@ -80,6 +81,7 @@ class DataSyncOrchestrator
     private VolunteerImporter           $volunteerImporter;
     private BadgeFactory                $badgeFactory;
     private RtmrReconciliator           $rtmrReconciliator;
+    private OrphanUserReconciliator     $orphanUserReconciliator;
     private StructureManager            $structureManager;
     private VolunteerManager            $volunteerManager;
     private EntityManagerInterface      $em;
@@ -97,6 +99,7 @@ class DataSyncOrchestrator
         VolunteerImporter $volunteerImporter,
         BadgeFactory $badgeFactory,
         RtmrReconciliator $rtmrReconciliator,
+        OrphanUserReconciliator $orphanUserReconciliator,
         StructureManager $structureManager,
         VolunteerManager $volunteerManager,
         EntityManagerInterface $em,
@@ -111,6 +114,7 @@ class DataSyncOrchestrator
         $this->volunteerImporter = $volunteerImporter;
         $this->badgeFactory      = $badgeFactory;
         $this->rtmrReconciliator = $rtmrReconciliator;
+        $this->orphanUserReconciliator = $orphanUserReconciliator;
         $this->structureManager  = $structureManager;
         $this->volunteerManager  = $volunteerManager;
         $this->em                = $em;
@@ -454,6 +458,8 @@ class DataSyncOrchestrator
         $this->disableStaleStructures($syncedAt);
         $this->anonymizeStaleVolunteers($syncedAt);
         $this->reconcileRtmr();
+        // After the RTMR pass, which may have stripped structures.
+        $this->untrustOrphanUsers();
 
         $this->progress->info('Sync complete.');
     }
@@ -855,6 +861,13 @@ class DataSyncOrchestrator
         $this->progress->finishBar();
         $this->resetMemoryFootprint();
         $this->logger->info(sprintf('Reconciled %d volunteer/user pairs (RTMR rules)', $count));
+    }
+
+    private function untrustOrphanUsers() : void
+    {
+        $count = $this->orphanUserReconciliator->reconcile();
+        $this->resetMemoryFootprint();
+        $this->logger->info(sprintf('Untrusted %d RedCall users without any structure', $count));
     }
 
     private function parseFrenchDate(string $raw) : ?\DateTimeImmutable

@@ -13,9 +13,12 @@ use App\Form\Model\BaseTrigger;
 use App\Form\Model\EmailTrigger;
 use App\Provider\Minutis\MinutisProvider;
 use App\Repository\CommunicationRepository;
+use App\Repository\UserRepository;
 use App\Security\Helper\Security;
 use DateTime;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Routing\RouterInterface;
 
 class CommunicationManager
@@ -85,6 +88,11 @@ class CommunicationManager
      */
     private $logger;
 
+    /**
+     * @var UserRepository|null
+     */
+    private $userRepository;
+
     public function __construct(MessageManager $messageManager,
         StructureManager $structureManager,
         CommunicationRepository $communicationRepository,
@@ -113,6 +121,12 @@ class CommunicationManager
     }
 
     #[\Symfony\Contracts\Service\Attribute\Required]
+    public function setUserRepository(UserRepository $userRepository)
+    {
+        $this->userRepository = $userRepository;
+    }
+
+    #[\Symfony\Contracts\Service\Attribute\Required]
     public function setCampaignManager(CampaignManager $campaignManager)
     {
         $this->campaignManager = $campaignManager;
@@ -138,10 +152,23 @@ class CommunicationManager
         return $communication;
     }
 
+    /**
+     * A root browsing as someone else must not send real messages in their
+     * name (SMS, calls, emails, Slack notification).
+     */
+    public function assertNotImpersonating() : void
+    {
+        if ($this->security->getToken() instanceof SwitchUserToken) {
+            throw new AccessDeniedHttpException('Sending messages is disabled while impersonating a user.');
+        }
+    }
+
     public function launchNewCommunication(Campaign $campaign,
         Communication $communication,
         ?ProcessorInterface $processor = null) : Communication
     {
+        $this->assertNotImpersonating();
+
         if (!$processor) {
             $processor = $this->processor;
         }
@@ -149,6 +176,9 @@ class CommunicationManager
         $processor->process($communication);
 
         $author = $communication->getUser();
+        if ($author && $this->userRepository) {
+            $this->userRepository->touchLastTriggeredAt($author, new DateTime());
+        }
         if ($author && $author->getMainStructure()) {
             $structureName = $author->getMainStructure()->getDisplayName();
         } else {

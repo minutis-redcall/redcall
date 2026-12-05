@@ -37,46 +37,32 @@ class ManagementHomeControllerTest extends BaseWebTestCase
         $this->assertSelectorExists('h1');
     }
 
-    public function testManagementHomeRendersStructureHierarchy(): void
+    public function testManagementHomeListsSectionsForTrustedUser(): void
     {
-        $client    = static::createClient();
-        $fixtures  = $this->getFixtures($client->getContainer());
-        $em        = $client->getContainer()->get('doctrine.orm.entity_manager');
-
-        $user = $fixtures->createRawUser('mgmt-tree-'.uniqid().'@test.com', 'password', false, true);
-
-        $dt    = $fixtures->createStructure('DT TEST', 'DT-'.uniqid());
-        $ulA   = $fixtures->createStructure('UL ALPHA', 'ULA-'.uniqid());
-        $ulB   = $fixtures->createStructure('UL BETA', 'ULB-'.uniqid());
-
-        $ulA->setParentStructure($dt);
-        $ulB->setParentStructure($dt);
-        $em->persist($ulA);
-        $em->persist($ulB);
-        $em->flush();
-
-        $fixtures->assignUserToStructure($user, $dt);
-        $fixtures->assignUserToStructure($user, $ulA);
-        $fixtures->assignUserToStructure($user, $ulB);
+        $client = static::createClient();
+        $user   = $this->getFixtures($client->getContainer())
+                       ->createRawUser('mgmt-hub-'.uniqid().'@test.com', 'password', false, true);
 
         $this->login($client, $user);
         $crawler = $client->request('GET', '/management/');
 
         $this->assertResponseIsSuccessful();
+        // Structures, volunteers, volunteer lists and RedCall rights; badges are admin-only.
+        $this->assertCount(4, $crawler->filter('.hub-item'));
+        $this->assertCount(1, $crawler->filter('a.hub-go[href="/management/rights"]'));
+        $this->assertCount(0, $crawler->filter('a.hub-go[href*="/admin/"]'));
+    }
 
-        // Root + two children render as three tree nodes.
-        $this->assertCount(3, $crawler->filter('.tree-node'));
+    public function testManagementHomeShowsBadgesToAdmins(): void
+    {
+        $client = static::createClient();
+        $user   = $this->getFixtures($client->getContainer())
+                       ->createRawUser('mgmt-hub-admin-'.uniqid().'@test.com', 'password', true, true);
 
-        // The DT is the only depth-0 root because its parent is null.
-        $this->assertCount(1, $crawler->filter('.tree-node[data-depth="0"]'));
-        $this->assertCount(2, $crawler->filter('.tree-node[data-depth="1"]'));
+        $this->login($client, $user);
+        $crawler = $client->request('GET', '/management/');
 
-        // The depth-1 nodes must live inside the root's tree-children list.
-        $this->assertCount(
-            2,
-            $crawler->filter('.tree-node[data-depth="0"] > .tree-children > .tree-node[data-depth="1"]')
-        );
-
-        $this->assertStringContainsString('DT TEST', $crawler->filter('.tree-node[data-depth="0"] .tree-name')->text());
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(5, $crawler->filter('.hub-item'));
     }
 }

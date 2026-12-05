@@ -25,6 +25,15 @@
             &nbsp;&nbsp;
         {% endif %}
 
+        {% if is_granted('IS_IMPERSONATOR') %}
+            <form method="post" action="{{ app.request.basePath }}/" class="d-inline">
+                <input type="hidden" name="_switch_user" value="_exit"/>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('switch_user') }}"/>
+                <button type="submit" class="btn btn-link p-0 align-baseline">{{ 'password_login.impersonation.exit'|trans }}</button>
+            </form>
+            &nbsp;&nbsp;
+        {% endif %}
+
         {% if display_logout is not defined or display_logout %}
             <a href="{{ logout_url('main') }}">{{ 'password_login.logout.button'|trans }}</a>
         {% endif %}

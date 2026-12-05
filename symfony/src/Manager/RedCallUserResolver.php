@@ -104,12 +104,27 @@ class RedCallUserResolver
     }
 
     /**
-     * Mirrors the old Volunteer::isUserEnabled(): a verified AND trusted user.
+     * A verified AND trusted user that can actually trigger something: an
+     * account without any structure is shown as a plain volunteer.
      */
     public function isEnabled(?Volunteer $volunteer) : bool
     {
         $user = $this->resolve($volunteer);
 
-        return $user && $user->isVerified() && $user->isTrusted();
+        return $user && $user->isVerified() && $user->isTrusted() && !$user->getStructures()->isEmpty();
+    }
+
+    /**
+     * Whether this volunteer is a RedCall user holding triggering rights, so
+     * disabling or anonymizing them would change RedCall permissions (the
+     * sync strips a disabled volunteer's user). Those changes go through the
+     * support; a trusted account without any structure is managed like any
+     * other volunteer.
+     */
+    public function isProtected(?Volunteer $volunteer) : bool
+    {
+        $user = $this->resolve($volunteer);
+
+        return $user && !$user->getStructures()->isEmpty();
     }
 }

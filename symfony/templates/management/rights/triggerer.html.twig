@@ -1,0 +1,50 @@
+{% set name = (row.firstName ~ ' ' ~ row.lastName)|trim %}
+<div class="text-left">
+    <h3 class="h5 mb-1">
+        {{ name }}
+        {% if row.admin %}<span class="badge badge-dark ml-1">{{ 'management.rights.admin'|trans }}</span>{% endif %}
+    </h3>
+    <p class="text-muted mb-3">
+        {% if row.externalId %}{{ 'management.rights.columns.nivol'|trans }} <code>{{ row.externalId }}</code> · {% endif %}{{ row.email }}
+    </p>
+
+    <dl class="row mb-0">
+        <dt class="col-sm-4">{{ 'management.rights.columns.scope'|trans }}</dt>
+        <dd class="col-sm-8">
+            {% if row.direct %}
+                {{ 'management.rights.direct_long'|trans }}
+            {% else %}
+                {{ 'management.rights.via_long'|trans({'%structure%': row.via.name}) }}
+            {% endif %}
+        </dd>
+
+        <dt class="col-sm-4">{{ 'management.rights.columns.can_trigger'|trans }}</dt>
+        <dd class="col-sm-8">
+            <ul class="pl-3 mb-0">
+                {% for structure in row.canTriggerTops %}
+                    <li>{{ structure.name }}{% if structure.shortcut %} <span class="text-muted">· {{ structure.shortcut }}</span>{% endif %}</li>
+                {% endfor %}
+            </ul>
+            <small class="text-muted">{{ 'management.rights.sub_structures_included'|trans }}</small>
+        </dd>
+
+        <dt class="col-sm-4">{{ 'management.rights.columns.belongs_to'|trans }}</dt>
+        <dd class="col-sm-8">
+            {% if row.belongsToTops is empty %}
+                <span class="text-muted">{{ 'management.rights.no_volunteer'|trans }}</span>
+            {% else %}
+                <ul class="pl-3 mb-0">
+                    {% for structure in row.belongsToTops %}
+                        <li>{{ structure.name }}{% if structure.shortcut %} <span class="text-muted">· {{ structure.shortcut }}</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </dd>
+
+        <dt class="col-sm-4">{{ 'management.rights.columns.last_seen'|trans }}</dt>
+        <dd class="col-sm-8">{{ row.lastSeenAt ? row.lastSeenAt|date('d/m/Y H:i') : '—' }}</dd>
+
+        <dt class="col-sm-4">{{ 'management.rights.columns.last_triggered'|trans }}</dt>
+        <dd class="col-sm-8">{{ row.lastTriggeredAt ? row.lastTriggeredAt|date('d/m/Y H:i') : '—' }}</dd>
+    </dl>
+</div>

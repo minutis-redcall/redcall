@@ -114,6 +114,7 @@ admin:
       unverified: 'Access blocked: email address not verified.'
       untrusted: 'Access is currently disabled: the user is not trusted.'
       volunteer_disabled: 'Bound volunteer disabled: access may be revoked at the next sync (unless frozen).'
+    impersonate: 'Log in as this user'
     add_structure: 'Add a structure'
     bound_volunteer: 'Bound volunteer: %name%'
     create_user: 'Add a new user'
@@ -658,7 +659,7 @@ manage_structures:
     title: Actions
   disable_confirm: 'Do you really want to disable this structure?'
   disabled_status: 'Disabled structure'
-  export: 'Export volunteers contact information'
+  export: 'Export the volunteer list (Excel)'
   form:
     create: 'Create new structure'
     disabled: 'Show disabled structures'
@@ -890,22 +891,71 @@ manage_volunteers:
     only_users: 'Only show volunteers having RedCall access'
   title: 'Manage volunteers'
   title_with_structure: 'Manage volunteers from %name%'
+impersonation:
+  banner: 'You are browsing as %user% (from %root%''s account). Sending messages is disabled.'
 management:
-  current_structures: 'You are currently able to trigger the following structures:'
   home:
     link: 'Resources Management'
     resources: 'Resources Management'
-  support_email: 'If there is a mistake, please contact support team at %email%'
+  support_email: 'For any question or rights change, please contact the support team at %email%'
   update_structures: 'Update structures'
-  show_users: "Show users having access"
-  no_other_users: "No other users have access to this structure"
-  missing_volunteer: "User has no volunteer entity (likely removed)"
-  external_id_label: "External ID: %external_id%"
-  tree:
-    level_title: "Level %depth% in the hierarchy"
-    peers: "{0}person can trigger|{1}other person can trigger|]1,Inf[other people can trigger"
-    structures: "{0}no structures in your scope|{1}structure in your scope|]1,Inf[structures in your scope"
-    peers_total: "{0}no peers identified|{1}peer identified in total|]1,Inf[peers identified in total"
+  hub:
+    go: Go
+    go_to: 'Go to: %section%'
+    structures:
+      title: 'Structures'
+      description: 'Your structures, their message templates, prefilled answers and the export of their volunteers.'
+    volunteers:
+      title: 'Volunteers'
+      description: 'Search, edit, disable or add volunteers in your structures.'
+    volunteer_lists:
+      title: 'Volunteer lists'
+      description: 'Prepare lists of volunteers to trigger in one click.'
+    rights:
+      title: 'RedCall rights'
+      description: 'Who can trigger the volunteers of my structures?'
+    badges:
+      title: Badges
+      description: 'Manage badges, their categories and synonyms.'
+  rights:
+    title: 'RedCall rights'
+    intro: 'For each of your structures, the people who can trigger its volunteers. "Direct" means access was granted on the structure itself, "via" that it comes from a parent structure (the DT for instance).'
+    support: 'Rights are changed by the support team (%email%): tick the people concerned, then copy the selection into your request.'
+    no_structure: 'You cannot trigger any structure.'
+    no_triggerer: 'Nobody can trigger this structure.'
+    no_volunteer: 'No volunteer record attached'
+    filter: 'Filter structures…'
+    show: Show
+    hide: Hide
+    download: Download
+    details: Details
+    admin: Admin
+    direct: Direct
+    via: 'via %structure%'
+    direct_long: 'Access granted on this structure itself'
+    via_long: 'Access inherited from %structure%'
+    sub_structures_included: 'Sub-structures included.'
+    select: 'Select %name%'
+    select_all: 'Select all for %structure%'
+    selection: 'Selection'
+    selection_help: 'Need to add or remove rights? Copy this list and paste it in your message to the support team (%email%), saying what you need.'
+    copy: Copy
+    copied: 'Copied!'
+    clear: Clear
+    load_error: 'Cannot load the list, please try again.'
+    last_seen_note: 'Last connection is recorded since December 2026: "—" means no connection since then.'
+    columns:
+      structure: Structure
+      person: 'Name, email, NIVOL'
+      volunteers: Volunteers
+      triggerers: Triggerers
+      actions: Actions
+      nivol: NIVOL
+      scope: Scope
+      belongs_to: 'Belongs to'
+      can_trigger: 'Can trigger'
+      last_seen: 'Last connection'
+      last_triggered: 'Last trigger'
 message:
   call:
     announcement: '%brand% at %hours% hours %mins%.'
