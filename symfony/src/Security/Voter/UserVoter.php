@@ -24,8 +24,17 @@ class UserVoter extends Voter
     /**
      * {@inheritdoc}
      */
+    public const USER = 'USER';
+
     protected function supports(string $attribute, mixed $subject): bool
     {
+        // Only vote on "USER": voting on any attribute made
+        // isGranted('ROLE_ROOT', $someUser) true for every admin, which the
+        // switch_user firewall asks before letting anyone impersonate.
+        if (self::USER !== $attribute) {
+            return false;
+        }
+
         if (!$subject instanceof User) {
             return false;
         }
