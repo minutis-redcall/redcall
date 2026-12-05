@@ -13,6 +13,7 @@ use App\Form\Model\BaseTrigger;
 use App\Form\Model\EmailTrigger;
 use App\Provider\Minutis\MinutisProvider;
 use App\Repository\CommunicationRepository;
+use App\Repository\UserRepository;
 use App\Security\Helper\Security;
 use DateTime;
 use Psr\Log\LoggerInterface;
@@ -85,6 +86,11 @@ class CommunicationManager
      */
     private $logger;
 
+    /**
+     * @var UserRepository|null
+     */
+    private $userRepository;
+
     public function __construct(MessageManager $messageManager,
         StructureManager $structureManager,
         CommunicationRepository $communicationRepository,
@@ -110,6 +116,12 @@ class CommunicationManager
         $this->slackLogger             = $slackLogger;
         $this->security                = $security;
         $this->logger                  = $logger;
+    }
+
+    #[\Symfony\Contracts\Service\Attribute\Required]
+    public function setUserRepository(UserRepository $userRepository)
+    {
+        $this->userRepository = $userRepository;
     }
 
     #[\Symfony\Contracts\Service\Attribute\Required]
@@ -149,6 +161,9 @@ class CommunicationManager
         $processor->process($communication);
 
         $author = $communication->getUser();
+        if ($author && $this->userRepository) {
+            $this->userRepository->touchLastTriggeredAt($author, new DateTime());
+        }
         if ($author && $author->getMainStructure()) {
             $structureName = $author->getMainStructure()->getDisplayName();
         } else {

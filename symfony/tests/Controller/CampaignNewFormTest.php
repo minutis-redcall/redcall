@@ -137,6 +137,10 @@ class CampaignNewFormTest extends BaseWebTestCase
             $campaign,
             'Campaign entity must be persisted after a successful new-SMS-campaign submission.'
         );
+
+        // Sending a communication records the author's last trigger.
+        $author = $em->getRepository(\App\Entity\User::class)->find($setup['user']->getId());
+        $this->assertNotNull($author->getLastTriggeredAt(), 'Launching a campaign must set user.lastTriggeredAt.');
     }
 
     /**
