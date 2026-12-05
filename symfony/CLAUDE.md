@@ -2,18 +2,19 @@
 
 ## Project Overview
 RedCall is a volunteer management and emergency communication platform for the French Red Cross.
-It manages volunteers, structures (organizational units), campaigns (mass communication via SMS/call/email), and integrates with external systems (Pegass, Twilio, Sendgrid, Google Cloud).
+It manages volunteers, structures (organizational units), campaigns (mass communication via SMS/call/email), and integrates with external systems (a daily CSV volunteer/structure sync, Annuaire National, Twilio, Sendgrid, Google Cloud).
 
 ## Tech Stack
-- **PHP:** >=7.3 (no native enums, no union types, no named arguments)
-- **Framework:** Symfony 5.x with annotation-based routing (`@Route` on controllers)
-- **ORM:** Doctrine 2.11+ with MySQL 5.7, annotation-based mappings (`@ORM\Entity`, etc.)
+- **PHP:** >=8.4 (Composer platform pinned to 8.4; App Engine runtime `php84`)
+- **Framework:** Symfony 8.2 with attribute-based routing (`#[Route]` on controllers)
+- **ORM:** Doctrine ORM 3.x / DBAL 4.x with MySQL 8.0, attribute-based mappings (`#[ORM\Entity]`, etc.)
 - **Templates:** Twig 3.x (server-side rendering, no SPA)
 - **Frontend:** jQuery 3, Bootstrap 3, Webpack Encore
-- **Auth:** Multi-authenticator guard system (Minutis SSO, form login, NIVOL code, Google OAuth)
-- **Testing:** PHPUnit 9.6 + symfony/browser-kit + DAMA DoctrineTestBundle (transaction wrapping)
-- **Forms:** CraueFormFlow for multi-step campaign creation
-- **Enums:** MyCLabs\Enum (NOT native PHP enums)
+- **Auth:** Symfony authenticator system, 4 custom authenticators (Minutis SSO, form login, NIVOL code, Google OAuth)
+- **Testing:** PHPUnit 13 + symfony/browser-kit + DAMA DoctrineTestBundle (transaction wrapping)
+- **Forms:** CraueFormFlow (vendored fork in `bundles/formflow-bundle`, installed as a Composer path repository) for multi-step campaign creation
+- **Enums:** MyCLabs\Enum (existing enums are NOT native PHP enums)
+- **HTTP client:** Guzzle 8 (Minutis provider; also used internally by the Google SDKs)
 - **Pagination:** babdev/pagerfanta-bundle
 - **Background Jobs:** Google Cloud Tasks (custom GoogleTaskBundle)
 
@@ -29,7 +30,7 @@ Controller → Manager → Repository → Entity
 ```
 
 - **Controllers** handle HTTP, validate input, call managers, render templates
-- **Managers** (32 classes) are the business logic layer — the heart of the app
+- **Managers** (33 classes) are the business logic layer — the heart of the app
 - **Repositories** encapsulate database queries
 - **Providers** abstract external services (Twilio, Sendgrid, Google Cloud Storage)
 - **Communication/Sender** orchestrates message delivery across SMS/Call/Email channels
@@ -43,24 +44,24 @@ symfony/
 │   │   ├── BaseCommand.php         # Shared console command base
 │   │   ├── BaseRepository.php      # save($entity), remove($entity) — both call flush()
 │   │   └── BaseService.php         # ServiceSubscriberInterface for lazy-loaded deps via $this->get()
-│   ├── Controller/                 # Route handlers, annotation-based routing
+│   ├── Controller/                 # Route handlers, attribute-based routing (#[Route])
 │   │   ├── Admin/                  # ROLE_ADMIN required (10 controllers)
 │   │   ├── Management/             # ROLE_TRUSTED required
 │   │   │   ├── Structure/          # Template, PrefilledAnswers, VolunteerList controllers
 │   │   │   └── Volunteer/          # Volunteer CRUD
 │   │   └── OAuth/                  # Google Connect flow
 │   │   # Root-level: Campaign, Communication, Audience, Message, Space, etc.
-│   ├── Entity/                     # 28 Doctrine entities with annotation mappings
+│   ├── Entity/                     # 30 Doctrine entities with attribute mappings
 │   ├── Enum/                       # MyCLabs\Enum classes (Type, Group, Resource, Stop, Crud, ResourceOwnership)
 │   ├── Form/
 │   │   ├── Flow/                   # CraueFormFlow multi-step forms (Campaign, SMS/Call/Email triggers)
 │   │   ├── Model/                  # Non-entity form data classes (BaseTrigger, SmsTrigger, Campaign, etc.)
 │   │   ├── Type/                   # 31 Symfony form types
 │   │   └── Extension/              # Form type extensions
-│   ├── Manager/                    # 32 business logic services — core service layer
-│   ├── Repository/                 # 27 Doctrine repositories with custom query methods
+│   ├── Manager/                    # 33 business logic services — core service layer
+│   ├── Repository/                 # 29 Doctrine repositories with custom query methods
 │   ├── Security/
-│   │   ├── Authenticator/          # 3 guard authenticators (Minutis, GoogleConnect, Nivol)
+│   │   ├── Authenticator/          # 3 authenticators extending AbstractAuthenticator (Minutis, GoogleConnect, Nivol)
 │   │   ├── Voter/                  # 8 voters (Campaign, Communication, Structure, Volunteer, Badge, Category, User, VolunteerSession)
 │   │   └── Helper/Security.php     # Custom security helper
 │   ├── Services/                   # Domain services (MessageFormatter, Mjml, TextToSpeech, VoiceCalls, Phrase)
@@ -79,20 +80,22 @@ symfony/
 │   │   ├── AbstractSendMessageTask.php  # Base for Send*Task
 │   │   ├── Send{Sms,Call,Email}Task.php # Per-channel message sending
 │   │   ├── SendCommunicationTask.php    # Spawns per-message tasks
-│   │   ├── Pegass{CreateChunks,UpdateChunk}.php  # Pegass sync
-│   │   └── Sync*.php               # Data sync tasks
-│   ├── Command/                    # 16 console commands
+│   │   ├── {Start,Finalize}DataSyncTask.php, Sync*ChunkTask.php  # CSV data sync pipeline
+│   │   └── SyncAnnuaire.php        # Annuaire National sync
+│   ├── Sync/                       # CSV volunteer/structure sync (Orchestrator, Reader, Importer, Reconciliation, Writer…)
+│   ├── Command/                    # 14 app console commands (+ more in bundles: user:*, twilio:*)
 │   ├── Model/                      # Value objects (Classification, LanguageConfig, PhoneConfig)
 │   │   └── InstancesNationales/    # DTOs for national directory imports
 │   ├── Component/HttpFoundation/   # Custom response types (ArrayToCsvResponse, MpdfResponse, DownloadResponse, NoContentResponse)
 │   ├── Validator/Constraints/      # Custom validators (Phone, Unlocked, WhitelistedRedirectUrl)
 │   ├── Twig/Extension/             # Twig functions/filters
-│   ├── EventSubscriber/            # 6 subscribers (Locale, Timezone, Exception, Pegass, Twilio, CommunicationActivity)
-│   ├── ParamConverter/             # CsrfParamConverter, EnumParamConverter
+│   ├── EventSubscriber/            # 6 subscribers (Locale, Timezone, Exception, StructureScope, Twilio, CommunicationActivity)
+│   ├── ArgumentResolver/           # CsrfTokenResolver, MyClabsEnumResolver
 │   ├── Logger/                     # ContextProcessor for Monolog
 │   ├── Queues.php                  # Queue name constants for Google Cloud Tasks
-│   └── Migrations/                 # ~233 Doctrine migration files
+│   └── Migrations/                 # ~238 Doctrine migration files
 ├── bundles/                        # Custom Symfony bundles (NOT in src/)
+│   ├── formflow-bundle/            # Vendored fork of craue/formflow-bundle (Composer path repository)
 │   ├── password-login-bundle/      # Auth forms, AbstractUser entity, email verification, captcha
 │   ├── sandbox-bundle/             # Test fakes (FakeEmailManager, FakeEmailProvider, anonymization)
 │   ├── twilio-bundle/              # Twilio webhook handling at /twilio/*, TwilioStatusManager
@@ -160,7 +163,8 @@ Structure
 
 Badge → Category (M:1, self-referencing parent/children + synonym relationships)
 Report → ReportRepartition (1:M, both extend AbstractReport MappedSuperclass)
-Pegass — External Red Cross directory data cache with lifecycle management
+VolunteerSyncSnapshot — last imported state per volunteer, used by the CSV data sync
+UserAuditLog / VolunteerAuditLog — audit trails
 ```
 
 ### Entity ID Types
@@ -169,10 +173,10 @@ Pegass — External Red Cross directory data cache with lifecycle management
 - **Campaign.code**, **Message.code**: binary(8) — used in public URLs, read via `stream_get_contents()`
 
 ### Doctrine Specifics
-- **Mapping type:** Annotation-based only (`@ORM\Entity`, `@ORM\Column`, etc.)
-- **`ChangeTrackingPolicy("DEFERRED_EXPLICIT")`** on Badge, Category, Pegass, Phone, PrefilledAnswers, Structure, Template, User, Volunteer — must explicitly call `$em->persist()` for changes to be detected
-- **`@ORM\HasLifecycleCallbacks`** on Answer, Communication, Cost, DeletedVolunteer, Pegass, Phone, PrefilledAnswers, Report, User
-- **`@ORM\MappedSuperclass`**: AbstractReport (shared fields: messageCount, questionCount, answerCount, exchangeCount, errorCount) — extended by Report and ReportRepartition
+- **Mapping type:** PHP attributes only (`#[ORM\Entity]`, `#[ORM\Column]`, etc.; `type: attribute` in doctrine.yaml)
+- **`#[ORM\ChangeTrackingPolicy('DEFERRED_EXPLICIT')]`** on Badge, Category, Phone, PrefilledAnswers, Structure, Template, User, Volunteer — must explicitly call `$em->persist()` for changes to be detected
+- **`#[ORM\HasLifecycleCallbacks]`** on Answer, Communication, Cost, DeletedVolunteer, Phone, PrefilledAnswers, Report, User, UserAuditLog, VolunteerAuditLog
+- **`#[ORM\MappedSuperclass]`**: AbstractReport (shared fields: messageCount, questionCount, answerCount, exchangeCount, errorCount) — extended by Report and ReportRepartition
 - **User extends AbstractUser** from password-login-bundle (provides username, password, email, roles)
 - **Connection wrapper**: `facile-it/doctrine-mysql-come-back` for auto-reconnect (3 attempts) — disabled in test env
 - **Naming strategy**: `doctrine.orm.naming_strategy.underscore`
@@ -213,7 +217,7 @@ Roles are computed in `User::getRoles()` based on: `isVerified`, `isTrusted`, `i
 | VolunteerSessionVoter | VOLUNTEER_SESSION | Checks session ID matches DB record |
 
 ### Authentication
-4 guard authenticators on the `main` firewall (entry_point: MinutisAuthenticator):
+4 custom authenticators (`custom_authenticators`, extending `AbstractAuthenticator`) on the `main` firewall (entry_point: MinutisAuthenticator):
 1. **MinutisAuthenticator** — External system SSO via /auth endpoint
 2. **FormLoginAuthenticator** — Classic email/password from PasswordLoginBundle
 3. **GoogleConnectAuthenticator** — Google OAuth flow
@@ -239,10 +243,9 @@ CampaignController                    # User creates campaign via CraueFormFlow
 ### Queue Names (Queues.php)
 | Constant | Queue | Purpose |
 |----------|-------|---------|
-| `PEGASS_CREATE_CHUNKS` | pegass-create-chunks | Pegass batch sync setup |
-| `PEGASS_UPDATE_CHUNK` | pegass-update-chunk | Pegass batch chunk update |
-| `SYNC_WITH_PEGASS_ALL` | sync-with-pegass-all | Full Pegass refresh |
-| `SYNC_WITH_PEGASS_ONE` | sync-with-pegass-one | Single entity refresh |
+| `SYNC_START` | sync-start | CSV data sync setup |
+| `SYNC_CHUNK` | sync-chunk | CSV data sync chunk import |
+| `SYNC_FINALIZE` | sync-finalize | CSV data sync finalization |
 | `CREATE_TRIGGER` | create-trigger | Communication preparation |
 | `MESSAGES_SMS` | messages-sms | SMS delivery |
 | `MESSAGES_CALL` | messages-call | Voice call delivery |
@@ -291,22 +294,23 @@ Form models in `src/Form/Model/` are non-entity classes used by CraueFormFlow:
 `CallTriggerType` uses `CallbackTransformer` to strip HTML tags from message body.
 
 ## Console Commands
-All in `src/Command/`, extend `BaseCommand`. Key commands:
+App commands live in `src/Command/`; `user:*` commands come from password-login-bundle and `twilio:*` from twilio-bundle. Cron commands are whitelisted in `CronController::CRONS` and scheduled in `deploy/{prod,preprod}/cron.yaml`. Key commands:
 
 | Command | Purpose | Trigger |
 |---------|---------|---------|
-| `user:cron` | User verification cycling | Cron |
-| `pegass:files` | Pegass file sync | Cron |
+| `user:cron` | Clean up unverified accounts and captcha whitelists | Cron |
+| `sync:data` | Daily volunteer/structure sync from the CSV bucket | Cron |
 | `clear:campaign` | Archive old campaigns | Cron |
 | `clear:media` | Remove old media | Cron |
 | `clear:space` | Clean volunteer sessions | Cron |
 | `clear:expirable` | Expire temporary records | Cron |
-| `clear:volunteer` | Archive deleted volunteers | Cron |
 | `report:communication` | Generate reports | Cron |
-| `send:communication` | Send queued messages | Manual/Task |
+| `communication:send` | Send messages of a communication | Manual/Task |
 | `import:national` | National directory import | Cron |
-| `twilio:price` | Update pricing | Cron |
-| `create:user` | Create root user | Manual setup |
+| `twilio:price` | Fetch missing SMS prices | Cron |
+| `twilio:recover` | Reconcile message & call costs | Manual |
+| `user:create` | Create users from volunteer external ids | Manual |
+| `user:root` | Mark/unmark a user as root | Manual setup |
 
 ## Testing
 
@@ -371,7 +375,7 @@ private function getFixtures($container) : DataFixtures
 {
     return new DataFixtures(
         $container->get('doctrine.orm.entity_manager'),
-        $container->get('security.password_encoder')
+        $container->get('security.password_hasher')
     );
 }
 ```
@@ -390,7 +394,7 @@ private function getFixtures($container) : DataFixtures
 | `createVolunteerWithSession()` | `[volunteer, session]` | GDPR / personal space tests |
 
 **Entity factories** (for custom scenarios):
-`createRawUser`, `createVolunteer`, `createStandaloneVolunteer`, `createStructure`, `assignUserToStructure`, `assignVolunteerToStructure`, `createBadge`, `createCategory`, `createCampaign`, `createCommunication`, `createChoice`, `createMessage`, `createAnswer`, `createPrefilledAnswers`, `createTemplate`, `createVolunteerList`, `createVolunteerSession`, `createPegass`, `createOperation`, `createMedia`
+`createRawUser`, `createVolunteer`, `createStandaloneVolunteer`, `createStructure`, `assignUserToStructure`, `assignVolunteerToStructure`, `createBadge`, `createCategory`, `createCampaign`, `createCommunication`, `createChoice`, `createMessage`, `createAnswer`, `createPrefilledAnswers`, `createTemplate`, `createVolunteerList`, `createVolunteerSession`, `createOperation`, `createMedia`, `createUserAuditLog`, `createVolunteerAuditLog`
 
 ### Integration Test Pattern
 ```php
@@ -430,7 +434,7 @@ class SomeControllerTest extends BaseWebTestCase
 
 ### To add a new controller endpoint:
 1. Create/edit controller in `src/Controller/{Area}/` (Admin, Management, or root level)
-2. Add `@Route` annotation with path and methods
+2. Add a `#[Route]` attribute with path and methods
 3. Inject managers via constructor or method arguments
 4. Return a `$this->render()` for HTML or `new JsonResponse()` for AJAX
 5. For admin pages, place in `src/Controller/Admin/` (automatically requires ROLE_ADMIN via security.yaml)
@@ -439,8 +443,8 @@ class SomeControllerTest extends BaseWebTestCase
 8. If the endpoint needs authorization beyond role-based: use `$this->denyAccessUnlessGranted('ATTRIBUTE', $entity)` with an existing voter
 
 ### To add a new entity:
-1. Create `src/Entity/{Name}.php` with `@ORM\Entity(repositoryClass=...)` annotation
-2. Add `@ORM\Table(name="...")` with appropriate indexes and unique constraints
+1. Create `src/Entity/{Name}.php` with a `#[ORM\Entity(repositoryClass: ...)]` attribute
+2. Add `#[ORM\Table(name: '...')]` with appropriate indexes and unique constraints
 3. Create `src/Repository/{Name}Repository.php` extending `BaseRepository`
 4. Constructor: `parent::__construct($registry, {Name}::class)`
 5. If the entity needs business logic, create `src/Manager/{Name}Manager.php`
@@ -476,9 +480,9 @@ For tests: the test DB is created from schema (not migrations), so after adding 
 
 ### To add a new console command:
 1. Create `src/Command/{Name}Command.php` extending `BaseCommand`
-2. Set `$defaultName = 'namespace:action'` (e.g., `clear:something`)
-3. Implement `execute(InputInterface, OutputInterface)`
-4. If it should run on a schedule, add it to `CronController::actions()`
+2. Name it with `#[AsCommand(name: 'namespace:action', description: '...')]` (e.g., `clear:something`)
+3. Implement `execute(InputInterface, OutputInterface) : int`
+4. If it should run on a schedule, add it to `CronController::CRONS` and to `deploy/{prod,preprod}/cron.yaml`
 
 ### To add a new background task:
 1. Create `src/Task/{Name}.php` implementing `Bundles\GoogleTaskBundle\Contracts\TaskInterface`
@@ -516,7 +520,8 @@ For tests: the test DB is created from schema (not migrations), so after adding 
 ## External Integrations
 | System | Purpose | Bundle/Provider |
 |--------|---------|-----------------|
-| **Pegass** | Red Cross volunteer directory sync | PegassManager + Task classes |
+| **CSV data sync** | Daily volunteer/structure import from a GCS bucket | `src/Sync/` + `sync:data` + Sync*Task classes |
+| **Annuaire National** | National directory import | `src/Services/InstancesNationales/` + `import:national` |
 | **Twilio** | SMS + voice calls | twilio-bundle (webhooks) + Provider/SMS + Provider/Call |
 | **Sendgrid** | Email delivery | Provider/Email/Sendgrid |
 | **Google Cloud Tasks** | Background job dispatch | google-task-bundle |
@@ -528,7 +533,7 @@ For tests: the test DB is created from schema (not migrations), so after adding 
 ## Known Gotchas & Pitfalls
 
 ### MappedSuperclass EM Registration
-`AbstractReport` is a `@ORM\MappedSuperclass`. Its concrete implementations (Report, ReportRepartition) are the actual entities. You cannot query `AbstractReport` directly — always query Report or ReportRepartition.
+`AbstractReport` is a `#[ORM\MappedSuperclass]`. Its concrete implementations (Report, ReportRepartition) are the actual entities. You cannot query `AbstractReport` directly — always query Report or ReportRepartition.
 
 ### DEFERRED_EXPLICIT Change Tracking
 9 entities use `DEFERRED_EXPLICIT` change tracking. If you modify one of these entities, you **must** call `$em->persist($entity)` explicitly before flush, or the changes will be silently ignored. This is a common source of "my changes aren't saving" bugs.
