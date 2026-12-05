@@ -94,6 +94,18 @@
                                                 </a>
                                             {% endif %}
 
+                                            {# Impersonate: browse as this user, to reproduce what they see #}
+                                            {% if app.user.root and user.id != app.user.id and not is_granted('IS_IMPERSONATOR') %}
+                                                <div class="dropdown-divider"></div>
+                                                <form method="post" action="{{ path('home') }}" class="mb-0">
+                                                    <input type="hidden" name="_switch_user" value="{{ user.username }}"/>
+                                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('switch_user') }}"/>
+                                                    <button type="submit" class="dropdown-item">
+                                                        <i class="fas fa-user-secret mr-2"></i>{{ 'admin.users.impersonate'|trans }}
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+
                                             <div class="dropdown-divider"></div>
 
                                             {# Lock #}

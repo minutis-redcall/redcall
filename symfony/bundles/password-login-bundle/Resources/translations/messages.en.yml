@@ -40,6 +40,8 @@ password_login:
     submit: 'Ask to change password'
     title: 'Lost your password ?'
     username: 'Please enter your email in order to change your password.'
+  impersonation:
+    exit: 'Back to my account'
   logout:
     button: Disconnect
   not_trusted:

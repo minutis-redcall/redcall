@@ -135,14 +135,20 @@ class UserVoterTest extends KernelTestCase
         $this->assertEquals(VoterInterface::ACCESS_DENIED, $result);
     }
 
-    public function testAnyAttributeIsAcceptedWhenSubjectIsUser(): void
+    /**
+     * The voter used to accept any attribute: isGranted('ROLE_ROOT', $user)
+     * was then granted to every admin, and the switch_user firewall asks
+     * exactly that before letting someone impersonate.
+     */
+    public function testOtherAttributesAreAbstainedEvenForAdmins(): void
     {
-        $adminUser = $this->fixtures->createRawUser('uv_anyattr@test.com', 'password', true);
+        $adminUser = $this->fixtures->createRawUser('uv_anyattr@test.com', 'password', false);
+        $adminUser->setIsAdmin(true);
         $subjectUser = $this->fixtures->createRawUser('uv_anyattr_sub@test.com', 'password', false);
         $token = $this->createToken($adminUser);
 
-        $result = $this->voter->vote($token, $subjectUser, ['WHATEVER']);
-        $this->assertEquals(VoterInterface::ACCESS_GRANTED, $result);
+        $this->assertEquals(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, $subjectUser, ['WHATEVER']));
+        $this->assertEquals(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, $subjectUser, ['ROLE_ROOT']));
     }
 
     // Root accounts (CERT-FR RM #1080870, audit H7): a plain admin used to

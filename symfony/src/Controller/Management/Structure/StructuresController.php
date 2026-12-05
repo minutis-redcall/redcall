@@ -3,10 +3,11 @@
 namespace App\Controller\Management\Structure;
 
 use App\Base\BaseController;
-use App\Component\HttpFoundation\ArrayToCsvResponse;
+use App\Component\HttpFoundation\ArrayToXlsxResponse;
+use App\Controller\Management\RightsController;
 use App\Entity\Structure;
-use App\Entity\Volunteer;
 use App\Form\Type\StructureType;
+use App\Manager\RedCallRightsManager;
 use App\Manager\StructureManager;
 use App\Manager\UserManager;
 use App\Model\Csrf;
@@ -119,21 +120,13 @@ class StructuresController extends BaseController
 
     #[Route(name: "export", path: "/export/{id}")]
 #[IsGranted("STRUCTURE", subject: "structure")]
-    public function export(Structure $structure)
+    public function export(Structure $structure, RedCallRightsManager $rightsManager)
     {
-        $rows = [];
-        foreach ($structure->getVolunteers() as $volunteer) {
-            /** @var Volunteer $volunteer */
-            $rows[] = [
-                'externalId' => $volunteer->getExternalId(),
-                'firstname'  => $volunteer->getFirstName(),
-                'lastname'   => $volunteer->getLastName(),
-                'phone'      => $volunteer->getPhoneNumber() ?: null,
-                'email'      => $volunteer->getEmail(),
-            ];
-        }
-
-        return new ArrayToCsvResponse($rows, sprintf('%s.%s.csv', date('Y-m-d'), $structure->getName()));
+        return new ArrayToXlsxResponse(
+            $rightsManager->getVolunteersExport($structure),
+            RightsController::filename('benevoles', $structure),
+            ['nivol', 'nom', 'prenom', 'telephone', 'email', 'actif', 'volunteer_belongs_to', 'redcall_user', 'can_trigger']
+        );
     }
 
     #[Route(name: "list_users", path: "/list-users")]

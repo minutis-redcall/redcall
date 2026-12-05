@@ -156,5 +156,33 @@ class UserRepository extends AbstractUserRepository implements UserRepositoryInt
                     ->getQuery()
                     ->getResult();
     }
-}
 
+    /**
+     * Activity timestamps are written with a targeted UPDATE rather than a
+     * flush, so they never drag along unrelated pending changes.
+     */
+    public function touchLastSeenAt(User $user, \DateTime $at) : void
+    {
+        $this->touch($user, 'lastSeenAt', $at);
+        $user->setLastSeenAt($at);
+    }
+
+    public function touchLastTriggeredAt(User $user, \DateTime $at) : void
+    {
+        $this->touch($user, 'lastTriggeredAt', $at);
+        $user->setLastTriggeredAt($at);
+    }
+
+    private function touch(User $user, string $field, \DateTime $at) : void
+    {
+        if (!$user->getId()) {
+            return;
+        }
+
+        $this->getEntityManager()
+             ->createQuery(sprintf('UPDATE %s u SET u.%s = :at WHERE u.id = :id', User::class, $field))
+             ->setParameter('at', $at)
+             ->setParameter('id', $user->getId())
+             ->execute();
+    }
+}
