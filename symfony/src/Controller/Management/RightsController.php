@@ -6,6 +6,7 @@ use App\Base\BaseController;
 use App\Component\HttpFoundation\ArrayToXlsxResponse;
 use App\Entity\Structure;
 use App\Manager\RedCallRightsManager;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -61,11 +62,12 @@ class RightsController extends BaseController
 
     #[Route(path: "/{id}/download", name: "download", requirements: ["id" => "\d+"], methods: ["GET"])]
     #[IsGranted("STRUCTURE", subject: "structure")]
-    public function download(Structure $structure)
+    public function download(Structure $structure, Request $request)
     {
-        $rows = $this->rightsManager->getTriggerersExport($structure);
+        $directOnly = $request->query->getBoolean('direct');
+        $rows       = $this->rightsManager->getTriggerersExport($structure, $directOnly);
 
-        return new ArrayToXlsxResponse($rows, self::filename('declencheurs', $structure), [
+        return new ArrayToXlsxResponse($rows, self::filename($directOnly ? 'declencheurs-directs' : 'declencheurs', $structure), [
             'nivol', 'nom', 'prenom', 'email', 'perimetre', 'volunteer_belongs_to', 'can_trigger',
             'derniere_connexion', 'dernier_declenchement',
         ]);
@@ -73,8 +75,10 @@ class RightsController extends BaseController
 
     public static function filename(string $prefix, Structure $structure) : string
     {
-        $name = $structure->getShortcut() ?: $structure->getName();
+        $clean = static function (string $value) : string {
+            return trim(preg_replace('/[\/\\\\%"]+/', '-', $value), '-');
+        };
 
-        return sprintf('%s.%s.%s.xlsx', date('Y-m-d'), $prefix, trim(preg_replace('/[\/\\\\%"]+/', '-', $name), '-'));
+        return sprintf('%s.%s.%s.xlsx', date('Y-m-d'), $clean($prefix), $clean($structure->getShortcut() ?: $structure->getName()));
     }
 }

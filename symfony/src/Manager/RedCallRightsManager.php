@@ -5,6 +5,7 @@ namespace App\Manager;
 use App\Entity\Structure;
 use App\Entity\User;
 use App\Entity\Volunteer;
+use App\Entity\VolunteerList;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -31,7 +32,7 @@ class RedCallRightsManager
      * The enabled structures of $me, sorted by name, each with its number of
      * enabled volunteers and of trusted users able to trigger it.
      *
-     * @return array<int, array{structure: Structure, volunteers: int, triggerers: int}>
+     * @return array<int, array{structure: Structure, volunteers: int, triggerers: int, direct: int}>
      */
     public function getOverview(User $me) : array
     {
@@ -60,12 +61,23 @@ class RedCallRightsManager
             $ids
         );
 
+        // Direct: the user does not also hold the parent structure (otherwise
+        // the access is inherited from it), same rule as getTriggerers().
+        $direct = $this->countBy(
+            'SELECT s.id AS id, COUNT(u.id) AS n FROM App\Entity\User u JOIN u.structures s LEFT JOIN s.parentStructure p
+             WHERE s.id IN (:ids) AND u.isTrusted = true
+             AND (p.id IS NULL OR p.id NOT IN (SELECT p2.id FROM App\Entity\User u2 JOIN u2.structures p2 WHERE u2.id = u.id))
+             GROUP BY s.id',
+            $ids
+        );
+
         $overview = [];
         foreach ($structures as $structure) {
             $overview[] = [
                 'structure'  => $structure,
                 'volunteers' => $volunteers[$structure->getId()] ?? 0,
                 'triggerers' => $triggerers[$structure->getId()] ?? 0,
+                'direct'     => $direct[$structure->getId()] ?? 0,
             ];
         }
 
@@ -87,7 +99,7 @@ class RedCallRightsManager
      *     volunteerBelongsTo: string[],
      *     canTrigger: string[],
      *     canTriggerTops: Structure[],
-     *     belongsToTops: Structure[],
+     *     belongsTo: Structure[],
      *     lastSeenAt: \DateTimeInterface|null,
      *     lastTriggeredAt: \DateTimeInterface|null,
      *     admin: bool
@@ -125,10 +137,10 @@ class RedCallRightsManager
                 'email'              => ($volunteer ? $volunteer->getEmail() : null) ?: $user->getUserIdentifier(),
                 'direct'             => null === $via,
                 'via'                => $via,
-                'volunteerBelongsTo' => $volunteer ? $this->labels($this->getTopStructures($volunteer->getStructures()->toArray())) : [],
+                'volunteerBelongsTo' => $volunteer ? $this->labels($this->getVolunteerStructures($volunteer)) : [],
                 'canTrigger'         => $this->labels($tops),
                 'canTriggerTops'     => $tops,
-                'belongsToTops'      => $volunteer ? $this->getTopStructures($volunteer->getStructures()->toArray()) : [],
+                'belongsTo'          => $volunteer ? $this->getVolunteerStructures($volunteer) : [],
                 'lastSeenAt'         => $user->getLastSeenAt(),
                 'lastTriggeredAt'    => $user->getLastTriggeredAt(),
                 'admin'              => $user->isAdmin(),
@@ -159,14 +171,18 @@ class RedCallRightsManager
     }
 
     /**
-     * Flat rows for the spreadsheet export, French headers.
+     * Flat rows for the spreadsheet export, French headers. $directOnly
+     * leaves out the people whose access is inherited from a parent.
      *
      * @return array<int, array<string, string>>
      */
-    public function getTriggerersExport(Structure $structure) : array
+    public function getTriggerersExport(Structure $structure, bool $directOnly = false) : array
     {
         $rows = [];
         foreach ($this->getTriggerers($structure) as $row) {
+            if ($directOnly && !$row['direct']) {
+                continue;
+            }
             $rows[] = [
                 'nivol'                => (string) $row['externalId'],
                 'nom'                  => (string) $row['lastName'],
@@ -198,6 +214,34 @@ class RedCallRightsManager
              ORDER BY v.lastName, v.firstName'
         )->setParameter('id', $structure->getId())->getResult();
 
+        return $this->buildVolunteerRows($volunteers);
+    }
+
+    /**
+     * Every volunteer of a volunteer list, same columns as the structure
+     * export, so local managers can share the list.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function getVolunteerListExport(VolunteerList $list) : array
+    {
+        /** @var Volunteer[] $volunteers */
+        $volunteers = $this->em->createQuery(
+            'SELECT v, s FROM App\Entity\Volunteer v LEFT JOIN v.structures s
+             WHERE v.id IN (SELECT v2.id FROM App\Entity\VolunteerList l JOIN l.volunteers v2 WHERE l.id = :id)
+             ORDER BY v.lastName, v.firstName'
+        )->setParameter('id', $list->getId())->getResult();
+
+        return $this->buildVolunteerRows($volunteers);
+    }
+
+    /**
+     * @param Volunteer[] $volunteers
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function buildVolunteerRows(array $volunteers) : array
+    {
         $externalIds = array_values(array_filter(array_map(static function (Volunteer $volunteer) {
             return $volunteer->getExternalId();
         }, $volunteers)));
@@ -226,7 +270,7 @@ class RedCallRightsManager
                 'telephone'            => (string) $volunteer->getPhoneNumber(),
                 'email'                => (string) $volunteer->getEmail(),
                 'actif'                => $volunteer->isEnabled() ? 'oui' : 'non',
-                'volunteer_belongs_to' => implode(', ', $this->labels($this->getTopStructures($volunteer->getStructures()->toArray()))),
+                'volunteer_belongs_to' => implode(', ', $this->labels($this->getVolunteerStructures($volunteer))),
                 'redcall_user'         => $tops ? 'oui' : 'non',
                 'can_trigger'          => implode(', ', $this->labels($tops)),
             ];
@@ -260,6 +304,26 @@ class RedCallRightsManager
         });
 
         return array_values($tops);
+    }
+
+    /**
+     * Every structure a volunteer is attached to, parents first.
+     *
+     * Unlike user rights, volunteer attachments are not materialized: a
+     * volunteer on "DT 75" and "UL Paris IV" is attached to both on purpose,
+     * so nothing is collapsed here.
+     *
+     * @return Structure[]
+     */
+    private function getVolunteerStructures(Volunteer $volunteer) : array
+    {
+        $structures = $volunteer->getStructures()->toArray();
+        usort($structures, static function (Structure $a, Structure $b) {
+            return count($a->getAncestors()) <=> count($b->getAncestors())
+                   ?: strcasecmp((string) $a->getName(), (string) $b->getName());
+        });
+
+        return $structures;
     }
 
     /**

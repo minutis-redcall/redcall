@@ -33,6 +33,9 @@
                         <a href="{{ path('management_structures_volunteer_lists_cards', {structureId: structure.id, volunteerListId: volunteerList.id}) }}" class="btn btn-secondary">
                             {{ 'manage_structures.volunteer_list.edit'|trans }}
                         </a>
+                        <a href="{{ path('management_structures_volunteer_lists_download', {structureId: structure.id, volunteerListId: volunteerList.id}) }}" class="btn btn-outline-primary">
+                            {{ 'manage_structures.volunteer_list.download'|trans }}
+                        </a>
 
                         <div class="float-right">
                             <a href="{{ path('management_structures_volunteer_lists_delete', {structureId: structure.id, volunteerListId: volunteerList.id, csrf: csrf_token('csrf')}) }}"

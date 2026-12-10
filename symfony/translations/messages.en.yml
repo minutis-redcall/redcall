@@ -719,6 +719,7 @@ manage_structures:
     create: 'Create a new list'
     delete: X
     delete_confirm: 'Really delete "%name%" list?'
+    download: 'Download (Excel)'
     edit: Edit
     form:
       name: 'List name'
@@ -930,6 +931,9 @@ management:
     download: Download
     details: Details
     admin: Admin
+    direct_only: 'Direct access only'
+    direct_only_help: 'Hides people whose access comes from a parent structure (DT, national…). The download follows this choice.'
+    no_direct_triggerer: 'Nobody has direct access to this structure.'
     direct: Direct
     via: 'via %structure%'
     direct_long: 'Access granted on this structure itself'
@@ -948,6 +952,7 @@ management:
       structure: Structure
       person: 'Name, email, NIVOL'
       volunteers: Volunteers
+      direct_triggerers: 'Direct triggerers'
       triggerers: Triggerers
       actions: Actions
       nivol: NIVOL

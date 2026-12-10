@@ -207,6 +207,100 @@ class VolunteerListControllerTest extends BaseWebTestCase
         $this->assertStringNotContainsString($foreign['email'], $client->getResponse()->getContent());
     }
 
+    public function testDownloadReturnsListMembersAsXlsx(): void
+    {
+        $client        = static::createClient();
+        $container     = $client->getContainer();
+        [, $structure] = $this->bootUserWithStructure($client);
+        $fixtures      = $this->getFixtures($container);
+
+        $suffix  = uniqid();
+        $member  = $fixtures->createStandaloneVolunteer("VLD-{$suffix}", "vld-{$suffix}@test.com");
+        $member->setLastName('Martin');
+        $member->setFirstName('=1+1');
+        $fixtures->assignVolunteerToStructure($member, $structure);
+        // Same structure, but not in the list: must not be exported.
+        $outsider = $fixtures->createStandaloneVolunteer("VLX-{$suffix}", "vlx-{$suffix}@test.com");
+        $fixtures->assignVolunteerToStructure($outsider, $structure);
+        $list = $fixtures->createVolunteerList($structure, "RLU/{$suffix}", [$member]);
+
+        $client->request('GET', sprintf(
+            '/management/structures/volunteer-lists/%d/download/%d',
+            $structure->getId(),
+            $list->getId()
+        ));
+
+        $this->assertResponseIsSuccessful();
+        $disposition = $client->getResponse()->headers->get('Content-Disposition');
+        $this->assertStringContainsString('liste-RLU-'.$suffix, $disposition);
+        $this->assertStringContainsString('.xlsx', $disposition);
+
+        $sheet = $this->readXlsx($client->getResponse()->getContent());
+        $this->assertSame(
+            ['nivol', 'nom', 'prenom', 'telephone', 'email', 'actif', 'volunteer_belongs_to', 'redcall_user', 'can_trigger'],
+            array_slice($sheet[0], 0, 9)
+        );
+        $this->assertCount(2, $sheet);
+        $this->assertSame("VLD-{$suffix}", $sheet[1][0]);
+        $this->assertSame('Martin', $sheet[1][1]);
+        // Written as text, never as a formula.
+        $this->assertSame('=1+1', $sheet[1][2]);
+    }
+
+    public function testDownloadRejectsListOfAnotherStructure(): void
+    {
+        $client        = static::createClient();
+        [, $structure] = $this->bootUserWithStructure($client);
+        $foreign       = $this->createForeignList($client);
+
+        $client->request('GET', sprintf(
+            '/management/structures/volunteer-lists/%d/download/%d',
+            $structure->getId(),
+            $foreign['list']->getId()
+        ));
+
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testDownloadForbiddenForOutsider(): void
+    {
+        $client    = static::createClient();
+        $fixtures  = $this->getFixtures($client->getContainer());
+        $user      = $fixtures->createRawUser('vol_list_dl_out-'.uniqid().'@test.com', 'password');
+        $foreign   = $this->createForeignList($client);
+        $this->login($client, $user);
+
+        $client->request('GET', sprintf(
+            '/management/structures/volunteer-lists/%d/download/%d',
+            $foreign['structure']->getId(),
+            $foreign['list']->getId()
+        ));
+
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    private function readXlsx(string $content) : array
+    {
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $content);
+        try {
+            $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+            $rows  = [];
+            foreach ($sheet->getRowIterator() as $row) {
+                $values = [];
+                foreach ($row->getCellIterator() as $cell) {
+                    $this->assertNotSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA, $cell->getDataType());
+                    $values[] = (string) $cell->getValue();
+                }
+                $rows[] = $values;
+            }
+
+            return $rows;
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testCardsReturns404ForUnknownList(): void
     {
         $client        = static::createClient();

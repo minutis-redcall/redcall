@@ -100,6 +100,34 @@
             color: #555;
         }
 
+        /* "Direct only": via rows, all-scope counts and labels are hidden. */
+        .rights-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .rights-toolbar .rights-filter {
+            margin-bottom: 0;
+            flex: 1 1 16rem;
+        }
+        .when-direct,
+        .no-direct {
+            display: none;
+        }
+        body.rights-direct-only .when-direct {
+            display: inline;
+        }
+        body.rights-direct-only .when-all,
+        body.rights-direct-only .triggerers-table tr.is-via,
+        body.rights-direct-only .has-no-direct .table-responsive {
+            display: none;
+        }
+        body.rights-direct-only .has-no-direct .no-direct {
+            display: block;
+        }
+
         /* Selection bar */
         .selection-bar {
             position: fixed;
@@ -134,10 +162,17 @@
         {% if overview is empty %}
             <div class="alert alert-light">{{ 'management.rights.no_structure'|trans }}</div>
         {% else %}
-            <div class="form-group rights-filter">
-                <label for="rights-filter" class="sr-only">{{ 'management.rights.filter'|trans }}</label>
-                <input type="search" id="rights-filter" class="form-control form-control-sm"
-                       placeholder="{{ 'management.rights.filter'|trans }}" autocomplete="off"/>
+            <div class="rights-toolbar">
+                <div class="form-group rights-filter">
+                    <label for="rights-filter" class="sr-only">{{ 'management.rights.filter'|trans }}</label>
+                    <input type="search" id="rights-filter" class="form-control form-control-sm"
+                           placeholder="{{ 'management.rights.filter'|trans }}" autocomplete="off"/>
+                </div>
+                <div class="custom-control custom-switch">
+                    <input type="checkbox" class="custom-control-input" id="rights-direct-only" aria-describedby="rights-direct-only-help"/>
+                    <label class="custom-control-label" for="rights-direct-only">{{ 'management.rights.direct_only'|trans }}</label>
+                    <small class="form-text text-muted mt-0" id="rights-direct-only-help">{{ 'management.rights.direct_only_help'|trans }}</small>
+                </div>
             </div>
 
             <div class="table-responsive">
@@ -146,7 +181,10 @@
                         <tr>
                             <th scope="col">{{ 'management.rights.columns.structure'|trans }}</th>
                             <th scope="col" class="num">{{ 'management.rights.columns.volunteers'|trans }}</th>
-                            <th scope="col" class="num">{{ 'management.rights.columns.triggerers'|trans }}</th>
+                            <th scope="col" class="num">
+                                <span class="when-all">{{ 'management.rights.columns.triggerers'|trans }}</span>
+                                <span class="when-direct">{{ 'management.rights.columns.direct_triggerers'|trans }}</span>
+                            </th>
                             <th scope="col" class="actions"><span class="sr-only">{{ 'management.rights.columns.actions'|trans }}</span></th>
                         </tr>
                     </thead>
@@ -159,7 +197,10 @@
                                     {% if structure.shortcut %}<span class="rights-shortcut">{{ structure.shortcut }}</span>{% endif %}
                                 </td>
                                 <td class="num">{{ line.volunteers }}</td>
-                                <td class="num">{{ line.triggerers }}</td>
+                                <td class="num">
+                                    <span class="when-all count-all">{{ line.triggerers }}</span>
+                                    <span class="when-direct count-direct">{{ line.direct }}</span>
+                                </td>
                                 <td class="actions">
                                     <button type="button"
                                             class="btn btn-sm btn-outline-secondary toggle-triggerers"
@@ -169,8 +210,10 @@
                                             aria-controls="triggerers-{{ structure.id }}"
                                             data-label-show="{{ 'management.rights.show'|trans }}"
                                             data-label-hide="{{ 'management.rights.hide'|trans }}">{{ 'management.rights.show'|trans }}</button>
-                                    <a class="btn btn-sm btn-outline-primary"
-                                       href="{{ path('management_rights_download', {id: structure.id}) }}">{{ 'management.rights.download'|trans }}</a>
+                                    <a class="btn btn-sm btn-outline-primary rights-download"
+                                       href="{{ path('management_rights_download', {id: structure.id}) }}"
+                                       data-href-all="{{ path('management_rights_download', {id: structure.id}) }}"
+                                       data-href-direct="{{ path('management_rights_download', {id: structure.id, direct: 1}) }}">{{ 'management.rights.download'|trans }}</a>
                                 </td>
                             </tr>
                             <tr class="rights-detail" id="triggerers-{{ structure.id }}" hidden>
@@ -240,6 +283,38 @@
                 });
             }
 
+            // "Direct only" is a page-wide preference, remembered by the browser.
+            var DIRECT_KEY = 'redcall.rights.directOnly';
+
+            function applyDirectOnly(on) {
+                $('body').toggleClass('rights-direct-only', on);
+                $('#rights-direct-only').prop('checked', on);
+                $('.rights-download').each(function () {
+                    $(this).attr('href', $(this).data(on ? 'href-direct' : 'href-all'));
+                });
+                // "Select all" boxes may no longer match what is shown.
+                $('.select-all-triggerers').prop('checked', false);
+            }
+
+            function isDirectOnly() {
+                return $('body').hasClass('rights-direct-only');
+            }
+
+            try {
+                applyDirectOnly(window.localStorage.getItem(DIRECT_KEY) === '1');
+            } catch (e) {
+                applyDirectOnly(false);
+            }
+
+            $('#rights-direct-only').on('change', function () {
+                var on = $(this).is(':checked');
+                applyDirectOnly(on);
+                try {
+                    window.localStorage.setItem(DIRECT_KEY, on ? '1' : '0');
+                } catch (e) {
+                }
+            });
+
             $('#rights-filter').on('input', function () {
                 var needle = $(this).val().toLowerCase().trim();
                 $('.rights-row').each(function () {
@@ -304,6 +379,10 @@
             $('body').on('change', '.select-all-triggerers', function () {
                 var checked = $(this).is(':checked');
                 $(this).closest('table').find('.select-triggerer').each(function () {
+                    // Hidden "via" rows are not selected along.
+                    if (isDirectOnly() && $(this).closest('tr').hasClass('is-via')) {
+                        return;
+                    }
                     var id = $(this).data('user-id');
                     if (checked) {
                         selected[id] = $(this).data('label');

@@ -88,7 +88,60 @@ class RightsControllerTest extends BaseWebTestCase
         $this->assertCount(1, $rows);
         $this->assertStringContainsString('UL ALPHA', $rows->text());
         // 1 volunteer, 2 trusted triggerers (DT user + manager).
-        $this->assertSame(['1', '2'], $rows->filter('td.num')->each(fn ($td) => trim($td->text())));
+        $this->assertSame('1', trim($rows->filter('td.num')->eq(0)->text()));
+        $this->assertSame('2', trim($rows->filter('.count-all')->text()));
+        // Only the manager is direct: the DT user inherits UL A from the DT.
+        $this->assertSame('1', trim($rows->filter('.count-direct')->text()));
+        $this->assertCount(1, $crawler->filter('#rights-direct-only'));
+        $this->assertStringContainsString('direct=1', $rows->filter('.rights-download')->attr('data-href-direct'));
+    }
+
+    public function testDirectCountOnTopStructure() : void
+    {
+        $this->login($this->client, $this->users['dt']);
+        $crawler = $this->client->request('GET', '/management/rights');
+
+        $this->assertResponseIsSuccessful();
+        $counts = [];
+        $crawler->filter('.rights-row')->each(function ($row) use (&$counts) {
+            $counts[trim($row->filter('.rights-shortcut')->text())] = [
+                trim($row->filter('.count-all')->text()),
+                trim($row->filter('.count-direct')->text()),
+            ];
+        });
+
+        // DT: the DT user, direct. UL A: DT user (via) + manager (direct).
+        // UL B: DT user (via) + outsider (direct).
+        $this->assertSame(['DT75' => ['1', '1'], 'ULA' => ['2', '1'], 'ULB' => ['2', '1']], $counts);
+    }
+
+    public function testTriggererRowsAreTaggedDirectOrVia() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $crawler = $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $this->structures['ULA']->getId()));
+
+        $this->assertCount(1, $crawler->filter('tbody tr.is-via'));
+        $this->assertCount(1, $crawler->filter('tbody tr.is-direct'));
+        $this->assertCount(0, $crawler->filter('.has-no-direct'));
+    }
+
+    public function testDownloadDirectOnly() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $this->client->request('GET', sprintf('/management/rights/%d/download?direct=1', $this->structures['ULA']->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $response = $this->client->getResponse();
+        $this->assertStringContainsString('declencheurs-directs.ULA.xlsx', $response->headers->get('Content-Disposition'));
+
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $response->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+
+        // Header + the manager only: the DT user's access is inherited.
+        $this->assertCount(2, $rows);
+        $this->assertSame(['Martin', 'direct'], [$rows[1][1], $rows[1][4]]);
     }
 
     public function testTriggerersShowScope() : void
@@ -111,6 +164,42 @@ class RightsControllerTest extends BaseWebTestCase
         $this->assertSame('ULA', trim($lines->eq(1)->filter('td.structures')->eq(0)->text()));
 
         $this->assertSame('Alice Martin (NIVOL-MANAGER)', $lines->eq(1)->filter('.select-triggerer')->attr('data-label'));
+    }
+
+    /**
+     * Volunteer attachments are explicit, not a materialized sub-tree: a
+     * volunteer on both the DT and UL A belongs to both, UL A included.
+     */
+    public function testVolunteerBelongingIsNotCollapsedToTheDt() : void
+    {
+        $volunteer = $this->fixtures->createVolunteer($this->users['dt'], 'NIVOL-DT', 'zoe@test.com');
+        $this->fixtures->assignVolunteerToStructure($volunteer, $this->structures['DT75']);
+        $this->fixtures->assignVolunteerToStructure($volunteer, $this->structures['ULA']);
+
+        $this->login($this->client, $this->users['manager']);
+        $ulA = $this->structures['ULA']->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $ulA));
+        $delta   = $crawler->filter('tbody tr')->eq(0);
+        $this->assertStringContainsString('Delta', $delta->text());
+        $this->assertSame('DT75, ULA', trim($delta->filter('td.structures')->eq(0)->text()));
+        // What they can trigger is still collapsed to the DT.
+        $this->assertSame('DT75', trim($delta->filter('td.structures')->eq(1)->text()));
+
+        $this->client->request('GET', sprintf('/management/rights/%d/download', $ulA));
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $this->client->getResponse()->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+        $this->assertSame(['Delta', 'DT75, ULA', 'DT75'], [$rows[1][1], $rows[1][5], $rows[1][6]]);
+
+        $this->client->request('GET', sprintf('/management/structures/export/%d', $ulA));
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $this->client->getResponse()->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+        $byNivol = array_column($rows, 6, 0);
+        $this->assertSame('DT75, ULA', $byNivol['NIVOL-DT']);
     }
 
     public function testCannotSeeAStructureOutsideMyScope() : void
