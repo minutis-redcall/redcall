@@ -933,6 +933,9 @@ management:
     download: Télécharger
     details: Détails
     admin: Admin
+    direct_only: 'Uniquement les accès directs'
+    direct_only_help: 'Masque les personnes dont l''accès vient d''une structure parente (DT, national…). Le téléchargement suit ce choix.'
+    no_direct_triggerer: 'Personne n''a d''accès direct sur cette structure.'
     direct: Direct
     via: 'via %structure%'
     direct_long: 'Accès donné directement sur cette structure'
@@ -951,6 +954,7 @@ management:
       structure: Structure
       person: 'Nom, email, NIVOL'
       volunteers: Bénévoles
+      direct_triggerers: 'Déclencheurs directs'
       triggerers: Déclencheurs
       actions: Actions
       nivol: NIVOL

@@ -88,7 +88,60 @@ class RightsControllerTest extends BaseWebTestCase
         $this->assertCount(1, $rows);
         $this->assertStringContainsString('UL ALPHA', $rows->text());
         // 1 volunteer, 2 trusted triggerers (DT user + manager).
-        $this->assertSame(['1', '2'], $rows->filter('td.num')->each(fn ($td) => trim($td->text())));
+        $this->assertSame('1', trim($rows->filter('td.num')->eq(0)->text()));
+        $this->assertSame('2', trim($rows->filter('.count-all')->text()));
+        // Only the manager is direct: the DT user inherits UL A from the DT.
+        $this->assertSame('1', trim($rows->filter('.count-direct')->text()));
+        $this->assertCount(1, $crawler->filter('#rights-direct-only'));
+        $this->assertStringContainsString('direct=1', $rows->filter('.rights-download')->attr('data-href-direct'));
+    }
+
+    public function testDirectCountOnTopStructure() : void
+    {
+        $this->login($this->client, $this->users['dt']);
+        $crawler = $this->client->request('GET', '/management/rights');
+
+        $this->assertResponseIsSuccessful();
+        $counts = [];
+        $crawler->filter('.rights-row')->each(function ($row) use (&$counts) {
+            $counts[trim($row->filter('.rights-shortcut')->text())] = [
+                trim($row->filter('.count-all')->text()),
+                trim($row->filter('.count-direct')->text()),
+            ];
+        });
+
+        // DT: the DT user, direct. UL A: DT user (via) + manager (direct).
+        // UL B: DT user (via) + outsider (direct).
+        $this->assertSame(['DT75' => ['1', '1'], 'ULA' => ['2', '1'], 'ULB' => ['2', '1']], $counts);
+    }
+
+    public function testTriggererRowsAreTaggedDirectOrVia() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $crawler = $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $this->structures['ULA']->getId()));
+
+        $this->assertCount(1, $crawler->filter('tbody tr.is-via'));
+        $this->assertCount(1, $crawler->filter('tbody tr.is-direct'));
+        $this->assertCount(0, $crawler->filter('.has-no-direct'));
+    }
+
+    public function testDownloadDirectOnly() : void
+    {
+        $this->login($this->client, $this->users['manager']);
+        $this->client->request('GET', sprintf('/management/rights/%d/download?direct=1', $this->structures['ULA']->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $response = $this->client->getResponse();
+        $this->assertStringContainsString('declencheurs-directs.ULA.xlsx', $response->headers->get('Content-Disposition'));
+
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $response->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+
+        // Header + the manager only: the DT user's access is inherited.
+        $this->assertCount(2, $rows);
+        $this->assertSame(['Martin', 'direct'], [$rows[1][1], $rows[1][4]]);
     }
 
     public function testTriggerersShowScope() : void

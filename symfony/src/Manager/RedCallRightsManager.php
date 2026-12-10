@@ -32,7 +32,7 @@ class RedCallRightsManager
      * The enabled structures of $me, sorted by name, each with its number of
      * enabled volunteers and of trusted users able to trigger it.
      *
-     * @return array<int, array{structure: Structure, volunteers: int, triggerers: int}>
+     * @return array<int, array{structure: Structure, volunteers: int, triggerers: int, direct: int}>
      */
     public function getOverview(User $me) : array
     {
@@ -61,12 +61,23 @@ class RedCallRightsManager
             $ids
         );
 
+        // Direct: the user does not also hold the parent structure (otherwise
+        // the access is inherited from it), same rule as getTriggerers().
+        $direct = $this->countBy(
+            'SELECT s.id AS id, COUNT(u.id) AS n FROM App\Entity\User u JOIN u.structures s LEFT JOIN s.parentStructure p
+             WHERE s.id IN (:ids) AND u.isTrusted = true
+             AND (p.id IS NULL OR p.id NOT IN (SELECT p2.id FROM App\Entity\User u2 JOIN u2.structures p2 WHERE u2.id = u.id))
+             GROUP BY s.id',
+            $ids
+        );
+
         $overview = [];
         foreach ($structures as $structure) {
             $overview[] = [
                 'structure'  => $structure,
                 'volunteers' => $volunteers[$structure->getId()] ?? 0,
                 'triggerers' => $triggerers[$structure->getId()] ?? 0,
+                'direct'     => $direct[$structure->getId()] ?? 0,
             ];
         }
 
@@ -160,14 +171,18 @@ class RedCallRightsManager
     }
 
     /**
-     * Flat rows for the spreadsheet export, French headers.
+     * Flat rows for the spreadsheet export, French headers. $directOnly
+     * leaves out the people whose access is inherited from a parent.
      *
      * @return array<int, array<string, string>>
      */
-    public function getTriggerersExport(Structure $structure) : array
+    public function getTriggerersExport(Structure $structure, bool $directOnly = false) : array
     {
         $rows = [];
         foreach ($this->getTriggerers($structure) as $row) {
+            if ($directOnly && !$row['direct']) {
+                continue;
+            }
             $rows[] = [
                 'nivol'                => (string) $row['externalId'],
                 'nom'                  => (string) $row['lastName'],

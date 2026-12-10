@@ -1,6 +1,9 @@
 {% if rows is empty %}
     <div class="text-muted">{{ 'management.rights.no_triggerer'|trans }}</div>
 {% else %}
+    {% set hasDirect = rows|filter(row => row.direct)|length > 0 %}
+    <div class="{{ hasDirect ? '' : 'has-no-direct' }}">
+    <div class="text-muted no-direct">{{ 'management.rights.no_direct_triggerer'|trans }}</div>
     <div class="table-responsive">
         <table class="table table-sm table-hover triggerers-table">
             <thead>
@@ -22,7 +25,7 @@
                 {% for row in rows %}
                     {% set name = (row.firstName ~ ' ' ~ row.lastName)|trim %}
                     {% set label = row.externalId ? name ~ ' (' ~ row.externalId ~ ')' : name %}
-                    <tr>
+                    <tr class="{{ row.direct ? 'is-direct' : 'is-via' }}">
                         <td>
                             <input type="checkbox" class="select-triggerer"
                                    data-user-id="{{ row.userId }}"
@@ -57,5 +60,6 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
     </div>
 {% endif %}
