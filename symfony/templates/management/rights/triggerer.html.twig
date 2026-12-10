@@ -30,11 +30,11 @@
 
         <dt class="col-sm-4">{{ 'management.rights.columns.belongs_to'|trans }}</dt>
         <dd class="col-sm-8">
-            {% if row.belongsToTops is empty %}
+            {% if row.belongsTo is empty %}
                 <span class="text-muted">{{ 'management.rights.no_volunteer'|trans }}</span>
             {% else %}
                 <ul class="pl-3 mb-0">
-                    {% for structure in row.belongsToTops %}
+                    {% for structure in row.belongsTo %}
                         <li>{{ structure.name }}{% if structure.shortcut %} <span class="text-muted">· {{ structure.shortcut }}</span>{% endif %}</li>
                     {% endfor %}
                 </ul>

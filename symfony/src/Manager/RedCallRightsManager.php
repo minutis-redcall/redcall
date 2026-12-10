@@ -99,7 +99,7 @@ class RedCallRightsManager
      *     volunteerBelongsTo: string[],
      *     canTrigger: string[],
      *     canTriggerTops: Structure[],
-     *     belongsToTops: Structure[],
+     *     belongsTo: Structure[],
      *     lastSeenAt: \DateTimeInterface|null,
      *     lastTriggeredAt: \DateTimeInterface|null,
      *     admin: bool
@@ -137,10 +137,10 @@ class RedCallRightsManager
                 'email'              => ($volunteer ? $volunteer->getEmail() : null) ?: $user->getUserIdentifier(),
                 'direct'             => null === $via,
                 'via'                => $via,
-                'volunteerBelongsTo' => $volunteer ? $this->labels($this->getTopStructures($volunteer->getStructures()->toArray())) : [],
+                'volunteerBelongsTo' => $volunteer ? $this->labels($this->getVolunteerStructures($volunteer)) : [],
                 'canTrigger'         => $this->labels($tops),
                 'canTriggerTops'     => $tops,
-                'belongsToTops'      => $volunteer ? $this->getTopStructures($volunteer->getStructures()->toArray()) : [],
+                'belongsTo'          => $volunteer ? $this->getVolunteerStructures($volunteer) : [],
                 'lastSeenAt'         => $user->getLastSeenAt(),
                 'lastTriggeredAt'    => $user->getLastTriggeredAt(),
                 'admin'              => $user->isAdmin(),
@@ -270,7 +270,7 @@ class RedCallRightsManager
                 'telephone'            => (string) $volunteer->getPhoneNumber(),
                 'email'                => (string) $volunteer->getEmail(),
                 'actif'                => $volunteer->isEnabled() ? 'oui' : 'non',
-                'volunteer_belongs_to' => implode(', ', $this->labels($this->getTopStructures($volunteer->getStructures()->toArray()))),
+                'volunteer_belongs_to' => implode(', ', $this->labels($this->getVolunteerStructures($volunteer))),
                 'redcall_user'         => $tops ? 'oui' : 'non',
                 'can_trigger'          => implode(', ', $this->labels($tops)),
             ];
@@ -304,6 +304,26 @@ class RedCallRightsManager
         });
 
         return array_values($tops);
+    }
+
+    /**
+     * Every structure a volunteer is attached to, parents first.
+     *
+     * Unlike user rights, volunteer attachments are not materialized: a
+     * volunteer on "DT 75" and "UL Paris IV" is attached to both on purpose,
+     * so nothing is collapsed here.
+     *
+     * @return Structure[]
+     */
+    private function getVolunteerStructures(Volunteer $volunteer) : array
+    {
+        $structures = $volunteer->getStructures()->toArray();
+        usort($structures, static function (Structure $a, Structure $b) {
+            return count($a->getAncestors()) <=> count($b->getAncestors())
+                   ?: strcasecmp((string) $a->getName(), (string) $b->getName());
+        });
+
+        return $structures;
     }
 
     /**

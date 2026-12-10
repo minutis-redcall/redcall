@@ -166,6 +166,42 @@ class RightsControllerTest extends BaseWebTestCase
         $this->assertSame('Alice Martin (NIVOL-MANAGER)', $lines->eq(1)->filter('.select-triggerer')->attr('data-label'));
     }
 
+    /**
+     * Volunteer attachments are explicit, not a materialized sub-tree: a
+     * volunteer on both the DT and UL A belongs to both, UL A included.
+     */
+    public function testVolunteerBelongingIsNotCollapsedToTheDt() : void
+    {
+        $volunteer = $this->fixtures->createVolunteer($this->users['dt'], 'NIVOL-DT', 'zoe@test.com');
+        $this->fixtures->assignVolunteerToStructure($volunteer, $this->structures['DT75']);
+        $this->fixtures->assignVolunteerToStructure($volunteer, $this->structures['ULA']);
+
+        $this->login($this->client, $this->users['manager']);
+        $ulA = $this->structures['ULA']->getId();
+
+        $crawler = $this->client->request('GET', sprintf('/management/rights/%d/triggerers', $ulA));
+        $delta   = $crawler->filter('tbody tr')->eq(0);
+        $this->assertStringContainsString('Delta', $delta->text());
+        $this->assertSame('DT75, ULA', trim($delta->filter('td.structures')->eq(0)->text()));
+        // What they can trigger is still collapsed to the DT.
+        $this->assertSame('DT75', trim($delta->filter('td.structures')->eq(1)->text()));
+
+        $this->client->request('GET', sprintf('/management/rights/%d/download', $ulA));
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $this->client->getResponse()->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+        $this->assertSame(['Delta', 'DT75, ULA', 'DT75'], [$rows[1][1], $rows[1][5], $rows[1][6]]);
+
+        $this->client->request('GET', sprintf('/management/structures/export/%d', $ulA));
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $this->client->getResponse()->getContent());
+        $rows = IOFactory::load($file)->getActiveSheet()->toArray();
+        unlink($file);
+        $byNivol = array_column($rows, 6, 0);
+        $this->assertSame('DT75, ULA', $byNivol['NIVOL-DT']);
+    }
+
     public function testCannotSeeAStructureOutsideMyScope() : void
     {
         $this->login($this->client, $this->users['manager']);
