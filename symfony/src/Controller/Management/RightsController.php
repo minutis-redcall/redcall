@@ -73,8 +73,10 @@ class RightsController extends BaseController
 
     public static function filename(string $prefix, Structure $structure) : string
     {
-        $name = $structure->getShortcut() ?: $structure->getName();
+        $clean = static function (string $value) : string {
+            return trim(preg_replace('/[\/\\\\%"]+/', '-', $value), '-');
+        };
 
-        return sprintf('%s.%s.%s.xlsx', date('Y-m-d'), $prefix, trim(preg_replace('/[\/\\\\%"]+/', '-', $name), '-'));
+        return sprintf('%s.%s.%s.xlsx', date('Y-m-d'), $clean($prefix), $clean($structure->getShortcut() ?: $structure->getName()));
     }
 }

@@ -719,6 +719,7 @@ manage_structures:
     create: 'Créer une nouvelle liste'
     delete: X
     delete_confirm: 'Vraiment effacer cette liste "%name%" ?'
+    download: 'Télécharger (Excel)'
     edit: Editer
     form:
       name: 'Nom de la liste'

@@ -3,12 +3,15 @@
 namespace App\Controller\Management\Structure;
 
 use App\Base\BaseController;
+use App\Component\HttpFoundation\ArrayToXlsxResponse;
+use App\Controller\Management\RightsController;
 use App\Entity\Structure;
 use App\Entity\Volunteer;
 use App\Entity\VolunteerList;
 use App\Form\Type\VolunteerListType;
 use App\Form\Type\VolunteerWidgetType;
 use App\Manager\AudienceManager;
+use App\Manager\RedCallRightsManager;
 use App\Manager\VolunteerListManager;
 use App\Manager\VolunteerManager;
 use App\Model\Csrf;
@@ -184,6 +187,22 @@ class VolunteerListController extends BaseController
             'search'     => $search->createView(),
             'add'        => $add->createView(),
         ]);
+    }
+
+    #[Route("/{structureId}/download/{volunteerListId}", name: "download", methods: ["GET"])]
+    #[IsGranted("STRUCTURE", subject: "structure")]
+    public function downloadAction(
+        #[MapEntity(expr: "repository.find(structureId)")] Structure $structure,
+        #[MapEntity(expr: "repository.findOneById(volunteerListId)")] ?VolunteerList $volunteerList,
+        RedCallRightsManager $rightsManager)
+    {
+        $volunteerList = $this->assertListBelongsToStructure($volunteerList, $structure);
+
+        return new ArrayToXlsxResponse(
+            $rightsManager->getVolunteerListExport($volunteerList),
+            RightsController::filename('liste-'.$volunteerList->getName(), $structure),
+            ['nivol', 'nom', 'prenom', 'telephone', 'email', 'actif', 'volunteer_belongs_to', 'redcall_user', 'can_trigger']
+        );
     }
 
     #[Route("/{structureId}/remove-one-volunteer/{csrf}/{volunteerListId}/{volunteerId}", name: "delete_one_volunteer")]

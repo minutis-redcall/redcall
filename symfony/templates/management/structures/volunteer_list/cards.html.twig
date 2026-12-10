@@ -9,6 +9,9 @@
     </h1>
 
     <div class="text-right">
+        <a href="{{ path('management_structures_volunteer_lists_download', {structureId: structure.id, volunteerListId: list.id}) }}" class="btn btn-outline-primary">
+            {{ 'manage_structures.volunteer_list.download'|trans }}
+        </a>
         <a href="#" class="btn btn-secondary" data-toggle="modal" data-target="#add-volunteer-modal">
             {{ 'manage_structures.volunteer_list.card.add'|trans }}
         </a>

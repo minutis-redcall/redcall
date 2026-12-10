@@ -719,6 +719,7 @@ manage_structures:
     create: 'Create a new list'
     delete: X
     delete_confirm: 'Really delete "%name%" list?'
+    download: 'Download (Excel)'
     edit: Edit
     form:
       name: 'List name'

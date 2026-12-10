@@ -5,6 +5,7 @@ namespace App\Manager;
 use App\Entity\Structure;
 use App\Entity\User;
 use App\Entity\Volunteer;
+use App\Entity\VolunteerList;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -198,6 +199,34 @@ class RedCallRightsManager
              ORDER BY v.lastName, v.firstName'
         )->setParameter('id', $structure->getId())->getResult();
 
+        return $this->buildVolunteerRows($volunteers);
+    }
+
+    /**
+     * Every volunteer of a volunteer list, same columns as the structure
+     * export, so local managers can share the list.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function getVolunteerListExport(VolunteerList $list) : array
+    {
+        /** @var Volunteer[] $volunteers */
+        $volunteers = $this->em->createQuery(
+            'SELECT v, s FROM App\Entity\Volunteer v LEFT JOIN v.structures s
+             WHERE v.id IN (SELECT v2.id FROM App\Entity\VolunteerList l JOIN l.volunteers v2 WHERE l.id = :id)
+             ORDER BY v.lastName, v.firstName'
+        )->setParameter('id', $list->getId())->getResult();
+
+        return $this->buildVolunteerRows($volunteers);
+    }
+
+    /**
+     * @param Volunteer[] $volunteers
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function buildVolunteerRows(array $volunteers) : array
+    {
         $externalIds = array_values(array_filter(array_map(static function (Volunteer $volunteer) {
             return $volunteer->getExternalId();
         }, $volunteers)));
