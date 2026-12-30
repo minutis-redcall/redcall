@@ -256,6 +256,7 @@ audience:
     disabled: '<strong>%nbr%</strong> bénévoles sont desactivés'
     email_missing: '<strong>%nbr%</strong> bénévoles n''ont pas d''email'
     email_optout: '<strong>%nbr%</strong> bénévoles ne souhaitant pas recevoir d''emails'
+    empty: 'Sélectionnez au moins un destinataire.'
     excluded: '<strong>%nbr%</strong> bénévoles sont manuellement exclus du déclenchement'
     excluded_minors: '<strong>%nbr%</strong> bénévoles sont mineur(e)s'
     home: 'Il est possible que vous ne puissiez pas joindre tous vos bénévoles.'

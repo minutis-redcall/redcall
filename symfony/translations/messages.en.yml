@@ -255,6 +255,7 @@ audience:
     disabled: '<strong>%nbr%</strong> volunteers are disabled'
     email_missing: '<strong>%nbr%</strong> volunteers do not have an email'
     email_optout: '<strong>%nbr%</strong> volunteers do not want to receive emails'
+    empty: 'Select at least one recipient.'
     excluded: '<strong>%nbr%</strong> volunteers have been manually excluded from this trigger'
     excluded_minors: '<strong>%nbr%</strong> volunteers are underage'
     home: 'You may not be able to reach out all your volunteers.'

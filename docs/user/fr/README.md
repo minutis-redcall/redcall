@@ -51,6 +51,8 @@ Vous pouvez envoyer vos déclenchements par deux moyens:
 
 - Par email, pour les recensements nécessaires à des activités plus lointaines, par exemple pour prévoir des ressources tous les soirs de la semaine suivante.
 
+Si la liste est vide, un message vous invite à sélectionner au moins un destinataire. Le bouton d’envoi reste désactivé tant que ce message est affiché. Pour un SMS, vérifiez aussi que le texte ne dépasse pas la limite indiquée sous l’aperçu.
+
 ![Création d'un déclenchement](03-a-global.png)
 
 ### Nom et Type de déclenchement
