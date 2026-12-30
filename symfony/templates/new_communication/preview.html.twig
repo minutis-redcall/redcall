@@ -73,7 +73,7 @@
                             progressBar.css('background-color', ''); // Remove gradient
                             progressBar.addClass('bg-danger'); // Force red
                         } else {
-                            $('.trigger-launch.btn-primary').prop('disabled', false);
+                            $('.trigger-launch.btn-primary').prop('disabled', $('#empty-audience-hint').length > 0);
                             $('.trigger-test').prop('disabled', false);
                             $('#sms-length-warning').addClass('d-none');
                             // Custom gradient applies

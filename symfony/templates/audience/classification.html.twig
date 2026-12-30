@@ -33,17 +33,28 @@
     <script type="text/javascript">
 
         $(function () {
-            $('.trigger-launch').prop('disabled', false);
+            var buttons = $('.trigger-launch');
+            if ($('#sms-length-warning:not(.d-none)').length) {
+                buttons = buttons.not('.btn-primary');
+            }
+            buttons.prop('disabled', false);
         });
 
     </script>
 
 {% else %}
 
+    <div id="empty-audience-hint" hidden>
+        {{ 'audience.classification.empty'|trans }}
+    </div>
+
     <script type="text/javascript">
 
         $(function () {
-            $('.trigger-launch').prop('disabled', 'disabled');
+            if ($('.trigger-launch').length) {
+                $('#empty-audience-hint').prop('hidden', false);
+                $('.trigger-launch').prop('disabled', 'disabled');
+            }
         });
 
     </script>
